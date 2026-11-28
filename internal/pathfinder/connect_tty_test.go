@@ -21,7 +21,7 @@ func TestShellNeedsATerminalOnStdinAndStdout(t *testing.T) {
 		{"stdin piped", true, false, false, false},
 		{"stdout redirected", false, true, false, false},
 		{"neither", false, false, false, false},
-		{"--webadmin-only", true, true, true, false},
+		{"--browser alone", true, true, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := &Client{isTTY: tc.stdout, stdinIsTTY: tc.stdin, webAdminOnly: tc.webAdminOnly}
@@ -81,6 +81,14 @@ func TestRefusedShellWithoutATunnelFails(t *testing.T) {
 		if err := c.refusedShellError(false); err == nil || !strings.Contains(err.Error(), "refused the terminal") {
 			t.Errorf("webadmin %v, no tunnel: err = %v, want the refusal", c.webAdminEnabled, err)
 		}
+	}
+}
+
+// A shell-only session the device refuses names the flags that asked for it.
+func TestRefusedShellOnlySessionNamesTheFlags(t *testing.T) {
+	err := (&Client{webAdminEnabled: false}).refusedShellError(false)
+	if err == nil || !strings.Contains(err.Error(), "(--shell, or --no-webadmin) opens no webadmin tunnel") {
+		t.Errorf("err = %v, want it to name --shell and --no-webadmin", err)
 	}
 }
 

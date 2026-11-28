@@ -18,6 +18,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/netdefense-io/NDCLI/internal/auth/oauth2/providers"
+	"github.com/netdefense-io/NDCLI/internal/browser"
 	"github.com/netdefense-io/NDCLI/internal/models"
 )
 
@@ -343,24 +344,7 @@ func (ia *InteractiveAuth) readSingleKey() (byte, bool) {
 
 // OpenBrowser opens the authentication URL in the default browser
 func (ia *InteractiveAuth) OpenBrowser() error {
-	var cmd string
-	var args []string
-
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = "open"
-		args = []string{ia.URL}
-	case "linux":
-		cmd = "xdg-open"
-		args = []string{ia.URL}
-	case "windows":
-		cmd = "rundll32"
-		args = []string{"url.dll,FileProtocolHandler", ia.URL}
-	default:
-		return fmt.Errorf("unsupported platform")
-	}
-
-	return exec.Command(cmd, args...).Start()
+	return browser.Open(ia.URL)
 }
 
 // copyToClipboard copies text to the system clipboard

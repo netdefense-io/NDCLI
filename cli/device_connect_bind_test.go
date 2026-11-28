@@ -26,7 +26,7 @@ func TestBindWebAdminPort(t *testing.T) {
 	_, err = bindWebAdminPort(port, false, true, true, true)
 	var svcErr *service.Error
 	if !errors.As(err, &svcErr) || svcErr.Code != service.CodeInvalidInput || svcErr.Message == "" {
-		t.Errorf("busy port, --webadmin-only: %v, want INVALID_INPUT", err)
+		t.Errorf("busy port, --browser alone: %v, want INVALID_INPUT", err)
 	}
 	if _, err := bindWebAdminPort(port, false, false, false, false); err == nil {
 		t.Error("busy port, no terminal: no refusal")
@@ -35,7 +35,7 @@ func TestBindWebAdminPort(t *testing.T) {
 		t.Errorf("busy port, shell to run: %v, %v; want it left to the tunnel", ln, err)
 	}
 	if ln, err := bindWebAdminPort(port, true, true, true, true); ln != nil || err != nil {
-		t.Errorf("--no-webadmin: %v, %v; want nothing bound", ln, err)
+		t.Errorf("--shell alone: %v, %v; want nothing bound", ln, err)
 	}
 	if ln, err := bindWebAdminPort(0, false, true, true, true); ln != nil || err != nil {
 		t.Errorf("auto-assigned port: %v, %v; want it left to the tunnel", ln, err)
@@ -74,7 +74,7 @@ func TestDeviceConnectRefusesABusyWebAdminPortUpFront(t *testing.T) {
 	connectTerminals = func() (bool, bool) { return true, true }
 
 	cmd := findCommand(t, "device", "connect")
-	for name, value := range map[string]string{"webadmin-only": "true", "webadmin-port": strconv.Itoa(busy.Addr().(*net.TCPAddr).Port)} {
+	for name, value := range map[string]string{"browser": "true", "webadmin-port": strconv.Itoa(busy.Addr().(*net.TCPAddr).Port)} {
 		if err := cmd.Flags().Set(name, value); err != nil {
 			t.Fatal(err)
 		}

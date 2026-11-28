@@ -10,12 +10,14 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/fatih/color"
 
+	"github.com/netdefense-io/NDCLI/internal/browser"
 	"github.com/netdefense-io/NDCLI/internal/config"
 	"github.com/netdefense-io/NDCLI/internal/output"
 )
@@ -32,6 +34,7 @@ type ClientConfig struct {
 	// caller before the connect began; it replaces WebAdminPort.
 	WebAdminListener net.Listener
 	WebAdminOnly     bool             // Skip the interactive shell; serve webadmin until quit
+	OpenBrowser      bool             // Open the tunnel's link in the default browser once it listens
 	OnProgress       ProgressCallback // Optional progress callback
 	OnPaired         func()           // Optional; called once the device has paired
 	IsTTY            bool             // Whether stdout is a terminal (WebAdmin box, messages)
@@ -80,6 +83,7 @@ type Client struct {
 	webAdminPort    int
 	webAdminLn      net.Listener
 	webAdminOnly    bool
+	openBrowser     bool
 	linkOut         io.Writer // where a session without a terminal prints the tunnel link; nil is os.Stderr
 	onProgress      ProgressCallback
 	onPaired        func()
@@ -122,6 +126,7 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 		webAdminPort:    cfg.WebAdminPort,
 		webAdminLn:      cfg.WebAdminListener,
 		webAdminOnly:    cfg.WebAdminOnly,
+		openBrowser:     cfg.OpenBrowser,
 		onProgress:      cfg.OnProgress,
 		onPaired:        cfg.OnPaired,
 		direct:          cfg.Direct,
@@ -328,8 +333,8 @@ func (c *Client) progress(msg string) {
 //   - With a terminal: the interactive shell runs in the foreground. When it
 //     ends (the user types exit, or the agent refuses it on a read-only
 //     session), the webadmin tunnel keeps serving until the user quits.
-//   - Webadmin-only (--webadmin-only, no terminal on stdin or stdout, or a
-//     refused shell): no terminal is started; the tunnel serves until the
+//   - Webadmin-only (--browser without --shell, no terminal on stdin or
+//     stdout, or a refused shell): no terminal is started; the tunnel serves until the
 //     user quits.
 func (c *Client) Connect() error {
 	return c.ConnectContext(context.Background())
@@ -416,6 +421,9 @@ func (c *Client) ConnectContext(ctx context.Context) error {
 			out = os.Stderr
 		}
 		c.announceWebAdmin(out, webAdminURL)
+		if c.openBrowser {
+			openWebAdmin(out, webAdminURL, runtime.GOOS, os.Getenv)
+		}
 	}
 
 	tryShell := c.shellWanted()
@@ -491,12 +499,12 @@ func (c *Client) refusedShellError(tunnelUp bool) error {
 	if c.webAdminEnabled {
 		return &PathfinderError{Message: "the device refused the terminal (read-only session) and the webadmin tunnel did not start"}
 	}
-	return &PathfinderError{Message: "the device refused the terminal (read-only session), and --no-webadmin left nothing to serve"}
+	return &PathfinderError{Message: "the device refused the terminal (read-only session), and a shell-only session (--shell, or --no-webadmin) opens no webadmin tunnel; connect without it to use the webadmin"}
 }
 
 // shellWanted says whether to open the interactive shell. It needs a terminal
 // on stdin (raw mode, keystrokes) and on stdout (the remote screen), and
-// --webadmin-only opts out.
+// --browser without --shell opts out.
 func (c *Client) shellWanted() bool {
 	return c.isTTY && c.stdinIsTTY && !c.webAdminOnly
 }
@@ -510,6 +518,27 @@ func (c *Client) announceWebAdmin(stderr io.Writer, url string) {
 		return
 	}
 	_, _ = fmt.Fprintf(stderr, "WebAdmin tunnel: %s\n", url)
+}
+
+// openURL opens a link in the default browser. A variable so a test can
+// stand in for the browser.
+var openURL = browser.Open
+
+// openWebAdmin opens the tunnel's link in the default browser, and says on
+// stderr when it cannot: when there is no display to open one on (Linux
+// without DISPLAY or WAYLAND_DISPLAY, or an SSH session without a forwarded
+// display, where a browser on the machine's own screen would spend the
+// token out of the user's sight), or when the opener does not start. The
+// link has been printed either way.
+func openWebAdmin(stderr io.Writer, url, goos string, getenv func(string) string) {
+	noDisplay := getenv("DISPLAY") == "" && getenv("WAYLAND_DISPLAY") == ""
+	if noDisplay && (goos == "linux" || getenv("SSH_CONNECTION") != "") {
+		_, _ = fmt.Fprintln(stderr, "No display to open a browser on; open the WebAdmin link above.")
+		return
+	}
+	if err := openURL(url); err != nil {
+		_, _ = fmt.Fprintf(stderr, "Could not open a browser (%v); open the WebAdmin link above.\n", err)
+	}
 }
 
 // waitForQuit blocks until the user quits (Ctrl-C / SIGTERM) or the relay

@@ -146,7 +146,7 @@ func TestDeviceConnectReportsAnErrorAfterPairingAsItIs(t *testing.T) {
 	t.Cleanup(func() { config.Get().Pathfinder.Host = origHost })
 
 	cmd := findCommand(t, "device", "connect")
-	for name, value := range map[string]string{"webadmin-only": "true", "webadmin-port": strconv.Itoa(busy.Addr().(*net.TCPAddr).Port)} {
+	for name, value := range map[string]string{"browser": "true", "webadmin-port": strconv.Itoa(busy.Addr().(*net.TCPAddr).Port)} {
 		if err := cmd.Flags().Set(name, value); err != nil {
 			t.Fatal(err)
 		}

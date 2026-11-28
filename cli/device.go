@@ -85,8 +85,14 @@ var deviceConnectCmd = &cobra.Command{
 	Short: "Connect to a device through the connection relay",
 	Long: `Connect to a device through the NetDefense connection relay.
 
-Opens an interactive PTY shell to the remote device and (unless --no-webadmin
-is set) starts a local WebAdmin tunnel on an automatically assigned port.
+Opens an interactive PTY shell to the remote device and starts a local
+WebAdmin tunnel on an automatically assigned port.
+
+  --shell             the shell only; needs a terminal on stdin and stdout
+  --browser           the WebAdmin tunnel only, and its link opens in the
+                      default browser
+  --browser --shell   both, and the link opens in the default browser
+  (neither)           both; the link is printed and nothing is opened
 
 In-session key bindings:
   Ctrl-C   Interrupt the foreground command on the remote device (does NOT
@@ -97,7 +103,7 @@ In-session key bindings:
   ~~       Send a literal ~ character (escape the escape).
 
 The WebAdmin tunnel remains active after the shell exits until you press
-Ctrl-C at the keep-alive prompt (or run with --webadmin-only to skip the
+Ctrl-C at the keep-alive prompt (or run with --browser alone to skip the
 shell entirely). If stdin or stdout is not a terminal, as in a script or
 under nohup, the shell is skipped; if stdout is not one, the tunnel's URL is
 printed on stderr.
@@ -112,7 +118,15 @@ then holds the session's credential: keep it private (mktemp makes it 0600).
   jar=$(mktemp)
   curl -sc "$jar" "$URL" >/dev/null
   curl -sb "$jar" http://127.0.0.1:<port>/
-  rm -f "$jar"`,
+  rm -f "$jar"
+
+With --browser the default browser spends the token, so the printed URL
+then works in no other browser. The URL is handed to the system's opener
+(open, xdg-open, rundll32) on its command line, so for the moment before
+the browser spends the token, another user of this machine can read it in
+the process list, spend it first and take the session, which locks your
+browser out. Where that matters, run without --browser and paste the
+URL yourself.`,
 	Args:              cobra.ExactArgs(1),
 	ValidArgsFunction: completeDevices,
 	RunE:              runDeviceConnect,
@@ -189,8 +203,12 @@ func init() {
 	// Connect flags
 	deviceConnectCmd.Flags().Duration("timeout", 5*time.Minute, "Connection timeout")
 	deviceConnectCmd.Flags().Int("webadmin-port", 0, "Local port for webadmin tunnel (default: auto-assign)")
-	deviceConnectCmd.Flags().Bool("no-webadmin", false, "Disable webadmin tunnel")
-	deviceConnectCmd.Flags().Bool("webadmin-only", false, "Skip the interactive terminal and keep the webadmin tunnel open until you quit (Ctrl-C). Auto-enabled when the device refuses a terminal (e.g. read-only sessions) or when stdin or stdout is not a terminal.")
+	deviceConnectCmd.Flags().Bool("shell", false, "Open the interactive shell; without --browser, no webadmin tunnel. Needs a terminal on stdin and stdout")
+	deviceConnectCmd.Flags().Bool("browser", false, "Open the webadmin tunnel's link in the default browser; without --shell, no shell, and the tunnel stays open until you quit (Ctrl-C)")
+	deviceConnectCmd.Flags().Bool("no-webadmin", false, "")
+	_ = deviceConnectCmd.Flags().MarkDeprecated("no-webadmin", "use --shell")
+	deviceConnectCmd.Flags().Bool("webadmin-only", false, "")
+	_ = deviceConnectCmd.Flags().MarkDeprecated("webadmin-only", "use --browser, which also opens the link in the default browser")
 
 	// Rebind-token flags
 	deviceRebindTokenCmd.Flags().Duration("ttl", 24*time.Hour, "Token validity window, 1s to 7d (a fraction of a second is rounded up)")
@@ -389,19 +407,44 @@ var connectTerminals = func() (stdout, stdin bool) {
 	return term.IsTerminal(int(os.Stdout.Fd())), term.IsTerminal(int(os.Stdin.Fd()))
 }
 
-// connectRefusal refuses, before a CONNECT task is created, a connect that
-// would open neither a shell nor a webadmin tunnel.
-func connectRefusal(noWebadmin, webadminOnly, stdoutTTY, stdinTTY bool) error {
-	if !noWebadmin {
-		return nil
+// connectChannels is what a connect opens.
+type connectChannels struct {
+	noWebadmin   bool // the shell only
+	webadminOnly bool // the webadmin tunnel only
+	openBrowser  bool // open the tunnel's link in the default browser
+}
+
+// connectChoice reads the channel flags, and refuses before a CONNECT task
+// is created a mix that contradicts itself or a shell that cannot have a
+// terminal. --no-webadmin means what --shell alone means and --webadmin-only
+// what --browser alone means, except that it opens no browser.
+func connectChoice(browser, shell, noWebadmin, webadminOnly bool, webadminPort int, stdoutTTY, stdinTTY bool) (connectChannels, error) {
+	refuse := func(msg string) (connectChannels, error) {
+		return connectChannels{}, &service.Error{Code: service.CodeInvalidInput, Message: msg}
 	}
-	if webadminOnly {
-		return &service.Error{Code: service.CodeInvalidInput, Message: "--webadmin-only and --no-webadmin leave nothing to connect"}
+	switch {
+	case noWebadmin && webadminOnly:
+		return refuse("--webadmin-only and --no-webadmin leave nothing to connect")
+	case noWebadmin && browser:
+		return refuse("--no-webadmin and --browser contradict each other: --no-webadmin opens no webadmin tunnel")
+	case webadminOnly && shell:
+		return refuse("--webadmin-only and --shell contradict each other: --webadmin-only opens no shell")
 	}
-	if !stdoutTTY || !stdinTTY {
-		return &service.Error{Code: service.CodeInvalidInput, Message: "--no-webadmin leaves only the shell, and a shell needs a terminal on stdin and stdout"}
+	if (shell || noWebadmin) && (!stdoutTTY || !stdinTTY) {
+		if shell {
+			return refuse("--shell needs a terminal on stdin and stdout")
+		}
+		return refuse("--no-webadmin leaves only the shell, and a shell needs a terminal on stdin and stdout")
 	}
-	return nil
+	// Only --shell refuses a port; the deprecated --no-webadmin ignores it.
+	if shell && !browser && webadminPort != 0 {
+		return refuse("--webadmin-port has no tunnel to serve: --shell without --browser opens no webadmin tunnel")
+	}
+	return connectChannels{
+		noWebadmin:   (shell || noWebadmin) && !browser,
+		webadminOnly: (browser || webadminOnly) && !shell,
+		openBrowser:  browser,
+	}, nil
 }
 
 // bindWebAdminPort holds --webadmin-port before POST /connect, so a port in
@@ -424,14 +467,15 @@ var bindWebAdminPort = func(port int, noWebadmin, webadminOnly, stdoutTTY, stdin
 }
 
 // connectClientConfig is the relay client's configuration. The terminal
-// reads are the ones connectRefusal judged, so the refusal and the shell
+// reads are the ones connectChoice judged, so the refusal and the shell
 // decision follow one rule.
-func connectClientConfig(sessionID string, webadminPort int, noWebadmin, webadminOnly bool, onProgress pathfinder.ProgressCallback, stdoutTTY, stdinTTY bool) pathfinder.ClientConfig {
+func connectClientConfig(sessionID string, webadminPort int, ch connectChannels, onProgress pathfinder.ProgressCallback, stdoutTTY, stdinTTY bool) pathfinder.ClientConfig {
 	return pathfinder.ClientConfig{
 		SessionID:       sessionID,
-		WebAdminEnabled: !noWebadmin,
+		WebAdminEnabled: !ch.noWebadmin,
 		WebAdminPort:    webadminPort,
-		WebAdminOnly:    webadminOnly,
+		WebAdminOnly:    ch.webadminOnly,
+		OpenBrowser:     ch.openBrowser,
 		OnProgress:      onProgress,
 		IsTTY:           stdoutTTY,
 		StdinIsTTY:      stdinTTY,
@@ -452,13 +496,16 @@ func runDeviceConnect(cmd *cobra.Command, args []string) error {
 	deviceName := args[0]
 	timeout, _ := cmd.Flags().GetDuration("timeout")
 	webadminPort, _ := cmd.Flags().GetInt("webadmin-port")
+	browser, _ := cmd.Flags().GetBool("browser")
+	shell, _ := cmd.Flags().GetBool("shell")
 	noWebadmin, _ := cmd.Flags().GetBool("no-webadmin")
 	webadminOnly, _ := cmd.Flags().GetBool("webadmin-only")
 	stdoutTTY, stdinTTY := connectTerminals()
-	if err := connectRefusal(noWebadmin, webadminOnly, stdoutTTY, stdinTTY); err != nil {
+	channels, err := connectChoice(browser, shell, noWebadmin, webadminOnly, webadminPort, stdoutTTY, stdinTTY)
+	if err != nil {
 		return err
 	}
-	webadminListener, err := bindWebAdminPort(webadminPort, noWebadmin, webadminOnly, stdoutTTY, stdinTTY)
+	webadminListener, err := bindWebAdminPort(webadminPort, channels.noWebadmin, channels.webadminOnly, stdoutTTY, stdinTTY)
 	if err != nil {
 		return err
 	}
@@ -484,7 +531,7 @@ func runDeviceConnect(cmd *cobra.Command, args []string) error {
 		return service.ConnectAdvice(connectError(ctx, err), connectAgentTooOldHint(deviceName))
 	}
 	if direct != nil {
-		cfg := connectClientConfig("", webadminPort, noWebadmin, webadminOnly, spinner.UpdateMessage, stdoutTTY, stdinTTY)
+		cfg := connectClientConfig("", webadminPort, channels, spinner.UpdateMessage, stdoutTTY, stdinTTY)
 		cfg.WebAdminListener = webadminListener
 		return runDirectSession(ctx, stopSignals, spinner, direct, cfg)
 	}
@@ -567,7 +614,7 @@ func runDeviceConnect(cmd *cobra.Command, args []string) error {
 
 			// Step 3: Connect via Pathfinder
 			// Pass spinner callback to pathfinder
-			cfg := connectClientConfig(payload.PathfinderSession, webadminPort, noWebadmin, webadminOnly, spinner.UpdateMessage, stdoutTTY, stdinTTY)
+			cfg := connectClientConfig(payload.PathfinderSession, webadminPort, channels, spinner.UpdateMessage, stdoutTTY, stdinTTY)
 			cfg.WebAdminListener = webadminListener
 			// Stopping the signal context also cancels ctx, so from here an
 			// error is the session's own, not an interrupt.
