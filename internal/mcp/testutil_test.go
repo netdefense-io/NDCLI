@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -54,9 +55,18 @@ func newTestServer(t *testing.T, srv *httptest.Server, org string) *Server {
 // place. Both sides are closed via t.Cleanup.
 func connectTestClient(t *testing.T) *mcp.ClientSession {
 	t.Helper()
+	return connectTestClientReadOnly(t, false)
+}
+
+// connectTestClientReadOnly is connectTestClient on a server built with the
+// options and the read-only switch NewServer uses.
+func connectTestClientReadOnly(t *testing.T, readOnly bool) *mcp.ClientSession {
+	t.Helper()
 
 	s := &Server{
-		mcpServer: mcp.NewServer(&mcp.Implementation{Name: "ndcli", Version: config.Version}, nil),
+		mcpServer: mcp.NewServer(&mcp.Implementation{Name: "ndcli", Version: config.Version},
+			&mcp.ServerOptions{Instructions: serverInstructions}),
+		readOnly: readOnly,
 	}
 	s.registerAll()
 
@@ -82,14 +92,56 @@ func connectTestClient(t *testing.T) *mcp.ClientSession {
 // dst (typically *ToolResponse).
 func decodeToolResult(t *testing.T, result *mcp.CallToolResult, dst interface{}) {
 	t.Helper()
-	if result == nil || len(result.Content) == 0 {
-		t.Fatal("tool result has no content")
+	if err := json.Unmarshal([]byte(toolResultJSON(t, result)), dst); err != nil {
+		t.Fatalf("failed to decode tool result: %v", err)
 	}
-	tc, ok := result.Content[0].(*mcp.TextContent)
-	if !ok {
-		t.Fatalf("expected *mcp.TextContent, got %T", result.Content[0])
+}
+
+// toolResultJSON returns the response JSON of a tool result, checking the
+// shape jsonResult gives every result: a header naming a tag, then the JSON
+// between the tag's two delimiter lines.
+func toolResultJSON(t *testing.T, result *mcp.CallToolResult) string {
+	t.Helper()
+	if result == nil || len(result.Content) != 2 {
+		t.Fatalf("tool result %+v, want a header and a data block", result)
 	}
-	if err := json.Unmarshal([]byte(tc.Text), dst); err != nil {
-		t.Fatalf("failed to decode tool result %q: %v", tc.Text, err)
+	head, ok0 := result.Content[0].(*mcp.TextContent)
+	body, ok1 := result.Content[1].(*mcp.TextContent)
+	if !ok0 || !ok1 {
+		t.Fatalf("content %T, %T, want two text blocks", result.Content[0], result.Content[1])
 	}
+	var h struct {
+		Result string `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(head.Text), &h); err != nil {
+		t.Fatalf("header %q: %v", head.Text, err)
+	}
+	lines := strings.Split(body.Text, "\n")
+	open, close := lines[0], lines[len(lines)-1]
+	tag := strings.TrimSuffix(strings.TrimPrefix(open, "<"), ">")
+	if !strings.HasPrefix(tag, "ndcli-data-") || close != "</"+tag+">" || !strings.Contains(h.Result, "tag "+tag+".") {
+		t.Fatalf("data block %q does not match header %q", body.Text, head.Text)
+	}
+	return strings.Join(lines[1:len(lines)-1], "\n")
+}
+
+// approveEveryCall is a user who approves every gated call.
+func approveEveryCall(context.Context, *mcp.CallToolRequest, string) (bool, error) { return true, nil }
+
+// orgResourceJSON returns the JSON of an organization resource, checking that
+// it sits between the delimiter lines of the tag its first line names.
+func orgResourceJSON(t *testing.T, res *mcp.ReadResourceResult) string {
+	t.Helper()
+	if res == nil || len(res.Contents) != 1 {
+		t.Fatalf("resource %+v, want one content", res)
+	}
+	lines := strings.Split(res.Contents[0].Text, "\n")
+	if len(lines) < 4 {
+		t.Fatalf("resource text %q", res.Contents[0].Text)
+	}
+	tag := strings.TrimSuffix(strings.TrimPrefix(lines[1], "<"), ">")
+	if !strings.HasPrefix(tag, "ndcli-data-") || lines[len(lines)-1] != "</"+tag+">" || !strings.Contains(lines[0], "tag "+tag+".") {
+		t.Fatalf("resource text %q is not a delimited block", res.Contents[0].Text)
+	}
+	return strings.Join(lines[2:len(lines)-1], "\n")
 }

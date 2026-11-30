@@ -151,7 +151,7 @@ func TestSupportAttachmentUploadCore_TicketScopedPath(t *testing.T) {
 	}
 }
 
-func TestSupportAttachmentDownloadCore_NoOverwriteWithoutFlag(t *testing.T) {
+func TestSupportAttachmentDownloadCore_RefusesPathAndSavesUnderNewName(t *testing.T) {
 	content := []byte("responder capture")
 	sum := sha256.Sum256(content)
 	digest := hex.EncodeToString(sum[:])
@@ -174,22 +174,28 @@ func TestSupportAttachmentDownloadCore_NoOverwriteWithoutFlag(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	dest := filepath.Join(t.TempDir(), "out.log")
+	dir := t.TempDir()
+	t.Chdir(dir)
 	s := newTestServer(t, srv, "")
-	in := &supportDownloadInput{Code: "Ab12Cd34", UUID: "33333333-3333-3333-3333-333333333333", Path: dest}
+	in := &supportDownloadInput{Code: "Ab12Cd34", UUID: "33333333-3333-3333-3333-333333333333", Path: filepath.Join(dir, ".bash_profile")}
 
 	result, _ := s.supportAttachmentDownloadCore(context.Background(), in)
 	var resp ToolResponse
 	decodeToolResult(t, result, &resp)
-	if !resp.Success {
-		t.Fatalf("first download failed: %+v", resp.Error)
+	if resp.Success || resp.Error.Code != "INVALID_INPUT" {
+		t.Fatalf("a chosen path must be refused, got %+v", resp)
 	}
 
+	in.Path = ""
 	result, _ = s.supportAttachmentDownloadCore(context.Background(), in)
 	resp = ToolResponse{}
 	decodeToolResult(t, result, &resp)
-	if resp.Success {
-		t.Fatal("expected the second download to refuse to overwrite")
+	if !resp.Success {
+		t.Fatalf("download failed: %+v", resp.Error)
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), "netdefense-Ab12Cd34-") || !strings.HasSuffix(entries[0].Name(), ".log") {
+		t.Fatalf("want one netdefense-Ab12Cd34-*.log file, got %v", entries)
 	}
 }
 
@@ -248,9 +254,9 @@ func TestSupportAttachmentTransfers_NotBoundByJSONTimeout(t *testing.T) {
 		t.Errorf("support upload must not be bound by apiTimeout: %+v", resp.Error)
 	}
 
+	t.Chdir(dir)
 	result, _ = s.supportAttachmentDownloadCore(context.Background(), &supportDownloadInput{
 		Code: "Ab12Cd34", UUID: "55555555-5555-5555-5555-555555555555",
-		Path: filepath.Join(dir, "out.bin"),
 	})
 	resp = ToolResponse{}
 	decodeToolResult(t, result, &resp)
@@ -346,6 +352,30 @@ func TestSupportAttachPaths_CombinedCapCheckedBeforeUpload(t *testing.T) {
 	}
 	if uploads != 0 {
 		t.Errorf("nothing may be uploaded once the call is over the cap; got %d uploads", uploads)
+	}
+}
+
+func TestUploadSupportAttachPaths_RefusedUntilADirectoryIsListed(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("no request may be sent, got %s %s", r.Method, r.URL.Path)
+	}))
+	defer srv.Close()
+
+	path := filepath.Join(t.TempDir(), "log.txt")
+	if err := os.WriteFile(path, []byte("log"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(t, srv, "")
+	s.svc.ConfineUploadsTo(nil)
+
+	_, _, errResult := s.uploadSupportAttachPaths("Ab12Cd34", nil, []string{path})
+	if errResult == nil {
+		t.Fatal("expected a refusal")
+	}
+	var resp ToolResponse
+	decodeToolResult(t, errResult, &resp)
+	if resp.Error == nil || !strings.Contains(resp.Error.Message, service.UploadDirsKey) {
+		t.Errorf("the refusal should name %s: %+v", service.UploadDirsKey, resp.Error)
 	}
 }
 

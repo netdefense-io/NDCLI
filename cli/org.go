@@ -44,6 +44,28 @@ var orgDeleteCmd = &cobra.Command{
 	RunE:              runOrgDelete,
 }
 
+var orgTokenCmd = &cobra.Command{
+	Use:   "token",
+	Short: "Manage the organization's device registration token",
+}
+
+var orgTokenRotateCmd = &cobra.Command{
+	Use:   "rotate <name>",
+	Short: "Replace the device registration token",
+	Long: `Replace the organization's device registration token with a new one.
+
+Needs a superuser of the organization with an interactive login: a personal
+access token (NDCLI_TOKEN) is refused.
+
+Devices that already registered keep connecting with the token they were
+installed with. The new token is the only one that registers new devices, so
+a firewall that has not registered yet, and every install command that
+carries the old token, need the new one.`,
+	Args:              cobra.ExactArgs(1),
+	ValidArgsFunction: completeOrganizations,
+	RunE:              runOrgTokenRotate,
+}
+
 var orgDescribeCmd = &cobra.Command{
 	Use:               "describe <name>",
 	Short:             "Show organization details",
@@ -62,14 +84,23 @@ var orgSetDefaultOUCmd = &cobra.Command{
 
 var orgUnverifiedReposCmd = &cobra.Command{
 	Use:   "unverified-repos <allow|forbid>",
-	Short: "Allow or forbid unsigned and non-https repositories in software policies",
-	Long: `Allow or forbid the organization's software policies (-o) to declare package
-repositories with signature type none or a non-https URL.
+	Short: "Allow or forbid unverified software sources in software policies",
+	Long: `Allow or forbid the organization's software policies (-o) to use unverified
+software sources: package repositories with signature type none or a
+non-https URL, and every external package (pkg add checks no signature on
+it, whatever its URL).
 
-  allow    policies may declare unsigned or non-https repositories, which can
-           install anything on every device the policy reaches
-  forbid   every repository must be signed and use https; devices stop
-           installing from the others at their next sync
+  allow    policies may use unverified sources, which can install anything
+           on every device the policy reaches
+  forbid   every repository must be signed and use https, and no external
+           package is installed from then on; devices stop using unverified
+           sources at their next sync
+
+This setting is not the only control. Any repository or external package,
+signed or not, is sent to devices only once a superuser has added it or
+saved the policy that holds it, and a firewall can refuse every custom
+source with the Refuse Custom Software Sources setting of its NetDefense
+agent.
 
 Only a superuser of the organization may change it, from an interactive login:
 the server refuses a personal access token. Both ask first; -y skips the
@@ -218,6 +249,9 @@ func init() {
 	orgCmd.AddCommand(orgDeleteCmd)
 	addYesFlag(orgDeleteCmd)
 	orgCmd.AddCommand(orgDescribeCmd)
+	orgCmd.AddCommand(orgTokenCmd)
+	orgTokenCmd.AddCommand(orgTokenRotateCmd)
+	addYesFlag(orgTokenRotateCmd)
 	orgCmd.AddCommand(orgSetDefaultOUCmd)
 	orgCmd.AddCommand(orgUnverifiedReposCmd)
 	orgCmd.AddCommand(orgConnectTransportCmd)
@@ -363,6 +397,28 @@ func runOrgDelete(cmd *cobra.Command, args []string) error {
 		Details: map[string]interface{}{"name": name}, Message: fmt.Sprintf("✓ Organization deleted: %s", name)})
 }
 
+func runOrgTokenRotate(cmd *cobra.Command, args []string) error {
+	requireAuth()
+
+	name := args[0]
+	prompt := fmt.Sprintf("Rotate the registration token of '%s'? Installs that have not registered yet will need the new token.", name)
+	if ok, err := confirmUnlessYes(cmd, prompt); !ok {
+		return err
+	}
+	token, err := svc.OrgRotateToken(context.Background(), name)
+	if err != nil {
+		return err
+	}
+	return formatter.FormatActionResult(&models.ActionResult{Resource: "organization", Name: name, Action: "token_rotated",
+		Details: map[string]interface{}{"agent_token": token, "token_warning": models.AgentTokenWarning},
+		Message: fmt.Sprintf("✓ Registration token rotated: %s", name),
+		Notes: []string{
+			"  Token: " + token,
+			"",
+			"Register new devices with this token. Devices already registered keep working.",
+		}})
+}
+
 func runOrgDescribe(cmd *cobra.Command, args []string) error {
 	requireAuth()
 	org, err := svc.OrgDescribe(context.Background(), args[0])
@@ -399,9 +455,9 @@ func runOrgUnverifiedRepos(cmd *cobra.Command, args []string) error {
 	var prompt string
 	switch args[0] {
 	case "allow":
-		allow, prompt = true, fmt.Sprintf("Let software policies in '%s' install from unsigned or non-https repositories?", org)
+		allow, prompt = true, fmt.Sprintf("Let software policies in '%s' install from unsigned or non-https repositories and external packages?", org)
 	case "forbid":
-		prompt = fmt.Sprintf("Stop devices in '%s' from installing from unsigned or non-https repositories?", org)
+		prompt = fmt.Sprintf("Stop devices in '%s' from installing from unsigned or non-https repositories and external packages?", org)
 	default:
 		return &service.Error{Code: service.CodeInvalidInput, Message: fmt.Sprintf("%q is neither allow nor forbid", args[0])}
 	}

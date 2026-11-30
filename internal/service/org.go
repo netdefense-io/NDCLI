@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -116,12 +117,13 @@ func (s *Service) OrgCreate(ctx context.Context, name, displayName, description 
 }
 
 // OrgDelete removes an organization. Caller is responsible for any user-
-// facing confirmation.
+// facing confirmation. NDManager also requires the name repeated in the
+// confirm query parameter (400 CONFIRMATION_REQUIRED otherwise).
 func (s *Service) OrgDelete(ctx context.Context, name string) error {
 	if name == "" {
 		return &Error{Code: CodeInvalidInput, Message: "organization name is required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s", name))
+	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s?confirm=%s", url.PathEscape(name), url.QueryEscape(name)))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -129,6 +131,29 @@ func (s *Service) OrgDelete(ctx context.Context, name string) error {
 		return wrapAPI("%v", err)
 	}
 	return nil
+}
+
+// OrgRotateToken replaces the organization's device registration token and
+// returns the new one. Superuser with an interactive login; registered devices
+// keep connecting with the token they were installed with.
+func (s *Service) OrgRotateToken(ctx context.Context, name string) (string, error) {
+	if name == "" {
+		return "", &Error{Code: CodeInvalidInput, Message: "organization name is required"}
+	}
+	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/token/rotate?confirm=%s", url.PathEscape(name), url.QueryEscape(name)), nil)
+	if err != nil {
+		return "", wrapAPI("%v", err)
+	}
+	var out struct {
+		Token string `json:"token"`
+	}
+	if err := api.ParseResponse(resp, &out); err != nil {
+		return "", wrapAPI("%v", err)
+	}
+	if out.Token == "" {
+		return "", &Error{Code: CodeAPIError, Message: "NetDefense answered without a new registration token"}
+	}
+	return out.Token, nil
 }
 
 // OrgQuota returns the plan limits + current usage for an organization.

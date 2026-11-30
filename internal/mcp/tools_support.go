@@ -92,13 +92,13 @@ const (
 
 // registerSupportTools registers the responder-console tools (ndcli respond).
 func (s *Server) registerSupportTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.me",
 		Description: "Show the caller's support responder profile, including whether this principal may write." + responderReadNote,
 		InputSchema: map[string]interface{}{"type": "object", "properties": map[string]interface{}{}},
 	}, s.handleSupportMe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.list",
 		Description: "List support tickets across every organization. `organization` is an exact-name filter, not a scope; an unknown name returns an empty page." + responderReadNote,
 		InputSchema: map[string]interface{}{
@@ -109,7 +109,7 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.get",
 		Description: "Read one ticket from any organization, by default with its message thread. Support-authored internal notes are visible here; the organization's own notes never are." + responderReadNote,
 		InputSchema: map[string]interface{}{
@@ -122,7 +122,7 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportGet)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.update",
 		Description: "Set a ticket's priority and/or category. Support owns triage only: subject, devices and participants stay organization-owned. Requires confirm=true; without it, returns a preview." + responderWriteNote,
 		InputSchema: map[string]interface{}{
@@ -137,7 +137,7 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportUpdate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.close",
 		Description: "Close a ticket. An optional message is recorded as a support reply before the status change." + responderWriteNote,
 		InputSchema: map[string]interface{}{
@@ -150,7 +150,7 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportClose)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.reopen",
 		Description: "Reopen a closed ticket. An optional message is recorded as a support reply before the status change." + responderWriteNote,
 		InputSchema: map[string]interface{}{
@@ -163,7 +163,7 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportReopen)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.messages",
 		Description: "List a ticket's messages as support sees them, oldest first by default." + responderReadNote,
 		InputSchema: map[string]interface{}{
@@ -175,7 +175,7 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportMessages)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.reply",
 		Description: "Post a reply visible to the organization. A support reply moves the ticket to PENDING and emails every participant; a reply to a closed ticket reopens it, so read ticket_status from the result." + responderWriteNote,
 		InputSchema: map[string]interface{}{
@@ -188,7 +188,7 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportReply)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.note",
 		Description: "Post an internal note visible only to support. It changes no status and emails nobody." + responderWriteNote,
 		InputSchema: map[string]interface{}{
@@ -201,9 +201,9 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportNote)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.attachment_upload",
-		Description: "Upload a local file into a ticket's scope and return its attachment uuid. Reads the path on the machine running this server; the file must be a regular file of at most 25 MiB." + responderWriteNote,
+		Description: "Upload a local file into a ticket's scope and return its attachment uuid. Reads the path on the machine running this server; the file must be a regular file of at most 25 MiB. " + uploadDirsNote + responderWriteNote,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -214,7 +214,7 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportAttachmentUpload)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.attachment_delete",
 		Description: "Delete an attachment that is not yet bound to a ticket. Requires confirm=true; without it, returns a preview." + responderWriteNote,
 		InputSchema: map[string]interface{}{
@@ -227,16 +227,14 @@ func (s *Server) registerSupportTools() {
 		},
 	}, s.handleSupportAttachmentDelete)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.respond.attachment_download",
-		Description: "Download a ticket attachment to the machine running this server. Writes to path, or to the attachment's filename in the working directory; an existing file is never replaced unless overwrite is true. The SHA-256 is verified before the file appears." + responderWriteNote,
+		Description: downloadToolDescription + responderWriteNote,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"code":      stringProperty(ticketCodeDesc),
-				"uuid":      stringProperty("Attachment uuid"),
-				"path":      stringProperty("Destination file or directory (default: the attachment's filename in the working directory)"),
-				"overwrite": boolProperty("Replace an existing file at the destination (default false)"),
+				"code": stringProperty(ticketCodeDesc),
+				"uuid": stringProperty("Attachment uuid"),
 			},
 			"required": []string{"code", "uuid"},
 		},
@@ -560,12 +558,19 @@ func (s *Server) handleSupportAttachmentDownload(ctx context.Context, req *mcp.C
 }
 
 func (s *Server) supportAttachmentDownloadCore(_ context.Context, input *supportDownloadInput) (*mcp.CallToolResult, error) {
+	if err := refuseDownloadDestination(input.Path, input.Overwrite); err != nil {
+		return s.errorResult(err)
+	}
 	rawCtx, cancel := contextForRawTransfer()
 	defer cancel()
 
-	result, err := s.svc.SupportAttachmentDownload(rawCtx, input.Code, input.UUID, input.Path, input.Overwrite)
+	dest, err := s.downloadDest()
 	if err != nil {
 		return s.errorResult(err)
+	}
+	result, err := s.svc.SupportAttachmentDownload(rawCtx, input.Code, input.UUID, dest, false)
+	if err != nil {
+		return s.errorResult(downloadAdvice(err))
 	}
 	// Flat, named fields rather than a sentence: the caller needs the path
 	// it can now read and the sha256 this client already verified, and

@@ -948,7 +948,7 @@ func TestFirmwareToolOutputIsSanitized(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := result.Content[0].(*mcp.TextContent).Text
+	text := toolResultJSON(t, result)
 	for _, bad := range []string{"\x1b", `\u001b`, `\u0007`, "\u009b", `\u009b`} {
 		if strings.Contains(text, bad) {
 			t.Errorf("the tool output carries %q:\n%s", bad, text)
@@ -1486,7 +1486,7 @@ func TestFirmwareMajorToolOutputIsSanitized(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := result.Content[0].(*mcp.TextContent).Text
+	text := toolResultJSON(t, result)
 	for _, bad := range []string{"\x1b", `\u001b`, `\u0007`, "\u009b", `\u009b`} {
 		if strings.Contains(text, bad) {
 			t.Errorf("the tool output carries %q:\n%s", bad, text)

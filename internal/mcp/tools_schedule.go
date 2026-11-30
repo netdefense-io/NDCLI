@@ -67,7 +67,7 @@ const scheduleSpecTrackGuide = "A spec of kind FIRMWARE is the update window of 
 // registerScheduleTools registers all ndcli.schedule.* MCP tools.
 func (s *Server) registerScheduleTools() {
 	// ndcli.schedule.list
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.schedule.list",
 		Description: "List all cadence schedules for an organization. Each carries spec_count, the number of specs registered on it, " +
 			"counted from the organization's spec list. When that list could not be read, spec_count is absent from every schedule and spec_count_error says why.",
@@ -80,7 +80,7 @@ func (s *Server) registerScheduleTools() {
 	}, s.handleScheduleList)
 
 	// ndcli.schedule.describe
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.schedule.describe",
 		Description: "Get full details for a named schedule, including its registered task specs. " + scheduleSpecTrackGuide,
 		InputSchema: map[string]interface{}{
@@ -94,7 +94,7 @@ func (s *Server) registerScheduleTools() {
 	}, s.handleScheduleDescribe)
 
 	// ndcli.schedule.create
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.schedule.create",
 		Description: "Create a new cadence schedule (cron + timezone). Task specs are registered separately via ndcli.run.* or ndcli.sync.apply with a schedule field.",
 		InputSchema: map[string]interface{}{
@@ -111,7 +111,7 @@ func (s *Server) registerScheduleTools() {
 	}, s.handleScheduleCreate)
 
 	// ndcli.schedule.enable
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.schedule.enable",
 		Description: "Enable a cadence schedule so all its specs fire on cron.",
 		InputSchema: map[string]interface{}{
@@ -125,7 +125,7 @@ func (s *Server) registerScheduleTools() {
 	}, s.handleScheduleEnable)
 
 	// ndcli.schedule.disable
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.schedule.disable",
 		Description: "Disable a cadence schedule so no specs fire. Requires confirm=true; without it, returns a preview.",
 		InputSchema: map[string]interface{}{
@@ -140,7 +140,7 @@ func (s *Server) registerScheduleTools() {
 	}, s.handleScheduleDisable)
 
 	// ndcli.schedule.delete
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.schedule.delete",
 		Description: "Delete a cadence schedule and all its registered specs. A schedule a firmware track's update windows run on " +
 			"is refused with FIRMWARE_SPEC_MANAGED, and the error names those tracks: detach each first with " +
@@ -157,7 +157,7 @@ func (s *Server) registerScheduleTools() {
 	}, s.handleScheduleDelete)
 
 	// ndcli.schedule.tasks.list
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.schedule.tasks.list",
 		Description: "List registered task specs org-wide. Omit schedule for all specs; provide schedule to filter to one cadence. " + scheduleSpecTrackGuide,
 		InputSchema: map[string]interface{}{
@@ -170,7 +170,7 @@ func (s *Server) registerScheduleTools() {
 	}, s.handleScheduleTasksList)
 
 	// ndcli.schedule.tasks.enable
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.schedule.tasks.enable",
 		Description: "Enable a registered task spec by its code (org-wide, no schedule name needed). A spec of kind FIRMWARE is a firmware track's update window and belongs to the track: refused with FIRMWARE_SPEC_MANAGED; use ndcli.firmware.track_schedule instead.",
 		InputSchema: map[string]interface{}{
@@ -184,7 +184,7 @@ func (s *Server) registerScheduleTools() {
 	}, s.handleScheduleTasksEnable)
 
 	// ndcli.schedule.tasks.disable
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.schedule.tasks.disable",
 		Description: "Disable a registered task spec by its code (org-wide, no schedule name needed). A spec of kind FIRMWARE is a firmware track's update window and belongs to the track: refused with FIRMWARE_SPEC_MANAGED; use ndcli.firmware.track_schedule instead. Requires confirm=true; without it, returns a preview.",
 		InputSchema: map[string]interface{}{
@@ -199,7 +199,7 @@ func (s *Server) registerScheduleTools() {
 	}, s.handleScheduleTasksDisable)
 
 	// ndcli.schedule.tasks.remove
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.schedule.tasks.remove",
 		Description: "Remove a task spec by its code (org-wide, no schedule name needed). A spec of kind FIRMWARE is a firmware track's update window and belongs to the track: refused with FIRMWARE_SPEC_MANAGED; use ndcli.firmware.track_schedule instead. Requires confirm=true.",
 		InputSchema: map[string]interface{}{

@@ -19,7 +19,7 @@ func decodeToolResponse(t *testing.T, res *mcp.CallToolResult) ToolResponse {
 		t.Fatal("expected an error result")
 	}
 	var tr ToolResponse
-	if err := json.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &tr); err != nil {
+	if err := json.Unmarshal([]byte(toolResultJSON(t, res)), &tr); err != nil {
 		t.Fatal(err)
 	}
 	return tr

@@ -29,10 +29,27 @@ func TestOrgResourceReadsThroughTheService(t *testing.T) {
 		t.Fatal(err)
 	}
 	var body map[string]interface{}
-	if err := json.Unmarshal([]byte(res.Contents[0].Text), &body); err != nil {
+	if err := json.Unmarshal([]byte(orgResourceJSON(t, res)), &body); err != nil {
 		t.Fatal(err)
 	}
 	if body["name"] != "acme" || body["status"] != "ENABLED" || body["default_ou"] != "edge" || body["device_count"] != float64(3) {
 		t.Errorf("resource = %v", body)
+	}
+}
+
+// The organization templates declare the type their reads return.
+func TestOrgResourceTemplatesDeclareTextPlain(t *testing.T) {
+	cs := handlerClient(t, http.NotFoundHandler())
+	res, err := cs.ListResourceTemplates(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.ResourceTemplates) != 2 {
+		t.Fatalf("%d templates", len(res.ResourceTemplates))
+	}
+	for _, rt := range res.ResourceTemplates {
+		if rt.MIMEType != "text/plain" {
+			t.Errorf("%s declares %s", rt.URITemplate, rt.MIMEType)
+		}
 	}
 }

@@ -72,7 +72,7 @@ var firmwareTrackResultGuide = "A FIRMWARE_TRACK task is a step of a firmware tr
 // registerTaskTools registers task management tools.
 func (s *Server) registerTaskTools() {
 	// ndcli.task.list
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.task.list",
 		Description: "List tasks (sync, ping, reboot, plugin-install, ...) across an organization with optional filters. " +
 			taskFieldsGuide + " " +
@@ -110,7 +110,7 @@ func (s *Server) registerTaskTools() {
 	}, s.handleTaskList)
 
 	// ndcli.task.describe
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.task.describe",
 		Description: "Get full details for a single task by its task code. " + taskFieldsGuide + " " +
 			syncResultGuide + " " + firmwareTrackResultGuide,
@@ -124,7 +124,7 @@ func (s *Server) registerTaskTools() {
 	}, s.handleTaskDescribe)
 
 	// ndcli.task.cancel
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.task.cancel",
 		Description: "Cancel a pending or scheduled task, or a CONNECT task while it is in progress; for a completed CONNECT task, close its relay session. " +
 			"action is always cancelled, the request made. outcome says what happened: CANCELED (the task is now CANCELED) or " +

@@ -65,6 +65,8 @@ var envBindings = map[string]string{
 // (debug.enabled), and conflating the two is how it was missed the first time.
 var envDirectReaders = map[string]string{
 	"NDCLI_TOKEN":              "static personal access token (internal/auth/static.go)",
+	"NDCLI_MCP_APPROVAL":       "off runs netdefense-mcp's high-impact tools without asking the user (cmd/netdefense-mcp)",
+	"NDCLI_MCP_READ_ONLY":      "netdefense-mcp offers only read-only tools (cmd/netdefense-mcp)",
 	"NDCLI_NO_UPDATE_CHECK":    "skip the version check (internal/update/checker.go)",
 	"NDCLI_IGNORE_MIN_VERSION": "ignore the server's minimum version (internal/update/checker.go)",
 	"NDCLI_TUI_REFRESH":        "TUI refresh interval (internal/tui/run.go)",

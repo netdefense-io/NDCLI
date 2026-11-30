@@ -17,7 +17,7 @@ import (
 
 // registerAuthTools registers the auth/config tools.
 func (s *Server) registerAuthTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.auth.status",
 		Description: "Check the current authentication status (storage backend, token info — value never returned). authenticated=true means the next tool call will work; an access token that has expired is renewed automatically when a refresh token is stored. status is one of: authenticated; not_authenticated (nothing stored); session_expired (access token expired and no refresh token — the user must run 'ndcli auth login'); auth_failed (a refresh was attempted and failed).",
 		InputSchema: map[string]interface{}{
@@ -26,7 +26,7 @@ func (s *Server) registerAuthTools() {
 		},
 	}, s.handleAuthStatus)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.auth.me",
 		Description: "Fetch the authenticated user's profile and organization memberships from /api/v1/auth/me.",
 		InputSchema: map[string]interface{}{
@@ -35,7 +35,7 @@ func (s *Server) registerAuthTools() {
 		},
 	}, s.handleAuthMe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.auth.refresh",
 		Description: "Force a refresh of the access token. Useful when the cached token has expired but the refresh token is still valid.",
 		InputSchema: map[string]interface{}{
@@ -44,7 +44,7 @@ func (s *Server) registerAuthTools() {
 		},
 	}, s.handleAuthRefresh)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.config.show",
 		Description: "Show the current NDCLI configuration (sensitive data redacted).",
 		InputSchema: map[string]interface{}{

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 
 	"github.com/netdefense-io/NDCLI/internal/config"
 	"github.com/netdefense-io/NDCLI/internal/mcp"
@@ -16,15 +17,23 @@ stdout, so an MCP client starts it; run by hand, it waits for a client on stdin
 until stdin closes.
 
 Usage:
-  netdefense-mcp [--conf <file>]
+  netdefense-mcp [--conf <file>] [--read-only]
 
 Flags:
   --conf <file>   config file to use, as ndcli's --conf; it must exist, and
                   an absolute path is safest, since the MCP client chooses
                   the working directory (default: ndcli's default config,
                   whose server is production unless it says otherwise)
+  --read-only     offer only the tools that change nothing (also with
+                  NDCLI_MCP_READ_ONLY=true)
   -h, --help      print this help and exit
   --version       print the version and exit
+
+High-impact tools (device approval and removal, power off and restart,
+attaching configuration, roles, invites, console sessions, local files) run
+only after the user approves the exact call in a prompt the MCP client shows.
+NDCLI_MCP_APPROVAL=off runs them without asking; an agent steered by text in
+a device name, a ticket or a variable can then run them too.
 
 Authentication is ndcli's: the session of 'ndcli auth login' for that config,
 or a personal access token in NDCLI_TOKEN.
@@ -33,6 +42,7 @@ or a personal access token in NDCLI_TOKEN.
 // options is what the command line asked for.
 type options struct {
 	configPath string
+	server     mcp.Options
 }
 
 // errExit means the arguments were answered (help, version) and the server
@@ -47,6 +57,7 @@ func parseArgs(args []string, out io.Writer) (options, error) {
 	fs := flag.NewFlagSet("netdefense-mcp", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&opts.configPath, "conf", "", "")
+	fs.BoolVar(&opts.server.ReadOnly, "read-only", false, "")
 	version := fs.Bool("version", false, "")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -61,6 +72,20 @@ func parseArgs(args []string, out io.Writer) (options, error) {
 	}
 	if fs.NArg() > 0 {
 		return opts, fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	if v := os.Getenv("NDCLI_MCP_READ_ONLY"); v != "" {
+		ro, err := strconv.ParseBool(v)
+		if err != nil {
+			return opts, fmt.Errorf("NDCLI_MCP_READ_ONLY=%q is not true or false", v)
+		}
+		opts.server.ReadOnly = opts.server.ReadOnly || ro
+	}
+	switch v := os.Getenv("NDCLI_MCP_APPROVAL"); v {
+	case "", "on":
+	case "off":
+		opts.server.NoApproval = true
+	default:
+		return opts, fmt.Errorf("NDCLI_MCP_APPROVAL=%q is not on or off", v)
 	}
 	// ndcli creates a missing config file with the defaults, whose server is
 	// production, and an empty path is the default config: a mistyped path or
@@ -92,7 +117,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	server, err := mcp.NewServer(opts.configPath)
+	server, err := mcp.NewServer(opts.configPath, opts.server)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize MCP server: %v\n", err)
 		os.Exit(1)

@@ -535,3 +535,22 @@ func TestDetailedTicketBox_LeadingWhitespaceIsNotDuplicated(t *testing.T) {
 		}
 	}
 }
+
+func TestTicketDownloadFormatsShowTheOriginalName(t *testing.T) {
+	dl := &models.TicketDownloadResult{Path: "/w/netdefense-Ab12Cd34-abcdefgh", Filename: ".zshenv", Size: 3, SHA256: "deadbeef"}
+	for name, make := range map[string]func(w *bytes.Buffer) Formatter{
+		"simple":   func(w *bytes.Buffer) Formatter { return &SimpleFormatter{BaseFormatter: BaseFormatter{Writer: w}} },
+		"detailed": func(w *bytes.Buffer) Formatter { return &DetailedFormatter{BaseFormatter: BaseFormatter{Writer: w}} },
+		"table":    func(w *bytes.Buffer) Formatter { return &TableFormatter{BaseFormatter: BaseFormatter{Writer: w}} },
+		"json":     func(w *bytes.Buffer) Formatter { return &JSONFormatter{BaseFormatter: BaseFormatter{Writer: w}} },
+	} {
+		var buf bytes.Buffer
+		if err := make(&buf).FormatTicketDownload(dl); err != nil {
+			t.Fatal(err)
+		}
+		out := buf.String()
+		if !strings.Contains(out, dl.Path) || !strings.Contains(out, `.zshenv`) {
+			t.Errorf("%s: want the saved path and the original name, got %q", name, out)
+		}
+	}
+}

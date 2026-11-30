@@ -172,14 +172,23 @@ func (s *Service) DeviceApproveAll(ctx context.Context, org string) ([]DeviceApp
 		return nil, nil
 	}
 
-	results := make([]DeviceApprovalResult, 0, len(listing.Devices))
+	names := make([]string, 0, len(listing.Devices))
 	for _, d := range listing.Devices {
+		names = append(names, d.Name)
+	}
+	return s.DeviceApproveEach(ctx, org, names), nil
+}
+
+// DeviceApproveEach approves each named device, returning per-device results.
+func (s *Service) DeviceApproveEach(ctx context.Context, org string, names []string) []DeviceApprovalResult {
+	results := make([]DeviceApprovalResult, 0, len(names))
+	for _, name := range names {
 		results = append(results, DeviceApprovalResult{
-			Name: d.Name,
-			Err:  s.DeviceApprove(ctx, org, d.Name),
+			Name: name,
+			Err:  s.DeviceApprove(ctx, org, name),
 		})
 	}
-	return results, nil
+	return results
 }
 
 // DeviceRename changes a device's name in place.

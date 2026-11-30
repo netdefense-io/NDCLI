@@ -113,7 +113,7 @@ type softwarePolicyEntryRemoveInput struct {
 }
 
 func (s *Server) registerSoftwarePolicyTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.list",
 		Description: "List software policies in an organization with optional filters.",
 		InputSchema: map[string]interface{}{
@@ -128,7 +128,7 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.describe",
 		Description: "Get a software policy's metadata and full content.",
 		InputSchema: map[string]interface{}{
@@ -141,9 +141,9 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyDescribe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.create",
-		Description: `Create a new software policy. The policy is created empty by default; use ndcli.software.require_package / block_package to add packages. Pass 'content' explicitly only if you need to bulk-seed the JSON document.`,
+		Description: `Create a new software policy. The policy is created empty by default; use ndcli.software.require_package / block_package to add packages. Pass 'content' explicitly only if you need to bulk-seed the JSON document. Content that adds or changes a repository or an external package needs a superuser signed in interactively.`,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -155,9 +155,9 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.update_content",
-		Description: "Replace a software policy's content. Requires confirm=true.",
+		Description: "Replace a software policy's content. Adding or changing repositories or external packages needs a superuser signed in interactively; package-list changes do not. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -170,7 +170,7 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyUpdateContent)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.rename",
 		Description: "Rename a software policy. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -185,7 +185,7 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyRename)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.delete",
 		Description: "Delete a software policy. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -199,7 +199,7 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyDelete)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.template.add_software",
 		Description: "Attach a software policy to a template. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -214,7 +214,7 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleTemplateAddSoftwarePolicy)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.template.remove_software",
 		Description: "Detach a software policy from a template. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -229,9 +229,9 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleTemplateRemoveSoftwarePolicy)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.set_repository",
-		Description: `Add or update a custom package repository in a software policy. Repositories are configured on the device before any package work, so packages served only by a custom repository can then be named in require_package. The entry is identified by 'name': calling this again with the same name updates it in place, and any field you omit keeps its stored value rather than resetting. 'url' and 'signature' are required only when adding a repository that does not exist yet. Identical values are a no-op. Signature configuration is required; type "none", or a non-https url, is accepted only when the organization allows unverified repositories (ndcli.org.set_unverified_repos, superuser only; ndcli.org.describe shows it). Requires confirm=true.`,
+		Description: `Add or update a custom package repository in a software policy. Repositories are configured on the device before any package work, so packages served only by a custom repository can then be named in require_package. The entry is identified by 'name': calling this again with the same name updates it in place, and any field you omit keeps its stored value rather than resetting. 'url' and 'signature' are required only when adding a repository that does not exist yet. Identical values are a no-op. Signature configuration is required; type "none", or a non-https url, is accepted only when the organization allows unverified repositories (ndcli.org.set_unverified_repos, superuser only; ndcli.org.describe shows it). Adding or changing a repository needs a superuser signed in interactively: the server refuses read-write members and personal access tokens. Requires confirm=true.`,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -272,9 +272,9 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicySetRepository)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.remove_repository",
-		Description: `Remove a custom package repository from a software policy. Packages already installed from it stay installed — this is not an uninstall. Requires confirm=true.`,
+		Description: `Remove a custom package repository from a software policy. Packages already installed from it stay installed — this is not an uninstall. While the policy keeps another repository or external package, removing one needs a superuser signed in interactively; removing the last one does not. Requires confirm=true.`,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -287,9 +287,9 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyRemoveRepository)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.set_external",
-		Description: `Add or update an external (URL-installed) package in a software policy, for software no repository serves. 'version' and 'url' are required when adding a package that does not exist yet; omitted fields keep their stored values. Version matters because pkg add takes a URL, not a package identity — the policy has to state what the URL delivers so the agent can tell installed from not-installed. The same name at a new version replaces the entry. Requires confirm=true.`,
+		Description: `Add or update an external (URL-installed) package in a software policy, for software no repository serves. 'version' and 'url' are required when adding a package that does not exist yet; omitted fields keep their stored values. Version matters because pkg add takes a URL, not a package identity — the policy has to state what the URL delivers so the agent can tell installed from not-installed. The same name at a new version replaces the entry. An external package is unverified (pkg add checks no signature on it, whatever its URL): adding or changing one needs a superuser signed in interactively (the server refuses read-write members and personal access tokens) and an organization that allows unverified sources (ndcli.org.set_unverified_repos). Requires confirm=true.`,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -305,9 +305,9 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicySetExternal)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.remove_external",
-		Description: `Remove an external package from a software policy. Like remove_repository this is not an uninstall — use block_package to have it removed from devices. Requires confirm=true.`,
+		Description: `Remove an external package from a software policy. Like remove_repository this is not an uninstall — use block_package to have it removed from devices. While the policy keeps another repository or external package, removing one needs a superuser signed in interactively; removing the last one does not. Requires confirm=true.`,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -320,7 +320,7 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyRemoveExternal)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.require_package",
 		Description: `Mark one or more packages as required by a software policy. Required packages get installed on every device the policy covers. A package already required is a no-op; a package currently blocked by the same policy is moved (block → require). Requires confirm=true.`,
 		InputSchema: map[string]interface{}{
@@ -335,7 +335,7 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyRequirePackage)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.block_package",
 		Description: `Mark one or more packages as blocked by a software policy. Blocked packages get uninstalled on every device the policy covers. A package already blocked is a no-op; a package currently required by the same policy is moved (require → block). Requires confirm=true.`,
 		InputSchema: map[string]interface{}{
@@ -350,7 +350,7 @@ func (s *Server) registerSoftwarePolicyTools() {
 		},
 	}, s.handleSoftwarePolicyBlockPackage)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.software.waive_package",
 		Description: `Stop having an opinion about one or more packages — removes each from whichever list (required or blocked) it sits in. Does NOT uninstall or reinstall anything on devices; just stops the policy from caring. Requires confirm=true.`,
 		InputSchema: map[string]interface{}{

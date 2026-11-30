@@ -119,7 +119,8 @@ func parseInput[T any](args json.RawMessage) (*T, error) {
 	return &input, nil
 }
 
-// marshalJSON marshals a value to indented JSON
+// marshalJSON marshals a value to indented JSON. It escapes < and >, which
+// keeps data from closing an untrustedBlock: never turn HTML escaping off.
 func marshalJSON(v interface{}) (string, error) {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {

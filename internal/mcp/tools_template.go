@@ -53,7 +53,7 @@ type templateSnippetLinkInput struct {
 
 // registerTemplateTools registers every template tool.
 func (s *Server) registerTemplateTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.template.list",
 		Description: "List templates in an organization with optional filters.",
 		InputSchema: map[string]interface{}{
@@ -71,7 +71,7 @@ func (s *Server) registerTemplateTools() {
 		},
 	}, s.handleTemplateList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.template.describe",
 		Description: "Get a template's metadata and the snippets it contains.",
 		InputSchema: map[string]interface{}{
@@ -84,7 +84,7 @@ func (s *Server) registerTemplateTools() {
 		},
 	}, s.handleTemplateDescribe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.template.create",
 		Description: "Create a new template. Position controls where its snippets are inserted (PREPEND default).",
 		InputSchema: map[string]interface{}{
@@ -99,7 +99,7 @@ func (s *Server) registerTemplateTools() {
 		},
 	}, s.handleTemplateCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.template.update",
 		Description: "Update a template. At least one of new_name/description/position must be set. A new position takes effect at each affected device's next sync; none is triggered. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -116,7 +116,7 @@ func (s *Server) registerTemplateTools() {
 		},
 	}, s.handleTemplateUpdate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.template.delete",
 		Description: "Delete a template. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -130,7 +130,7 @@ func (s *Server) registerTemplateTools() {
 		},
 	}, s.handleTemplateDelete)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.template.add_snippet",
 		Description: "Attach a snippet to a template.",
 		InputSchema: map[string]interface{}{
@@ -144,7 +144,7 @@ func (s *Server) registerTemplateTools() {
 		},
 	}, s.handleTemplateAddSnippet)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.template.remove_snippet",
 		Description: "Detach a snippet from a template. Requires confirm=true.",
 		InputSchema: map[string]interface{}{

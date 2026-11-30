@@ -60,7 +60,7 @@ type backupDeviceInput struct {
 // registerBackupTools registers backup tools (config + status + per-device
 // enable/disable). Encryption-key management is deliberately excluded.
 func (s *Server) registerBackupTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.config_show",
 		Description: "Show the org's backup configuration (S3 endpoint/bucket/schedule, status). Returns a 404 if no config has been created.",
 		InputSchema: map[string]interface{}{
@@ -71,7 +71,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupConfigShow)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.config_update",
 		Description: "Update the org's S3 backup configuration (endpoint/bucket/key ID/folder). At least one field must be set. Requires confirm=true. Rotating the S3 secret key or the org-default encryption key is CLI-only (`ndcli backup config set`) — this tool never carries secret material. To change the attached schedule use ndcli.backup.config_set_schedule.",
 		InputSchema: map[string]interface{}{
@@ -87,7 +87,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupConfigUpdate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.config_set_schedule",
 		Description: "Attach the org's backup to a named Schedule (creates a BACKUP spec), or detach it. Provide schedule_name to attach; omit or set to null to detach. The named Schedule must already exist in the org (404 otherwise). Detaching stops scheduled backups, so it requires confirm=true (without it, returns a preview); attaching does not.",
 		InputSchema: map[string]interface{}{
@@ -100,7 +100,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupConfigSetSchedule)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.config_delete",
 		Description: "Delete the org's backup configuration. Disables backup for every device. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -112,7 +112,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupConfigDelete)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.config_enable",
 		Description: "Enable the org's backup configuration (status → ENABLED).",
 		InputSchema: map[string]interface{}{
@@ -123,7 +123,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupConfigEnable)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.config_disable",
 		Description: "Disable the org's backup configuration (status → DISABLED). Per-device enable/disable state is preserved.",
 		InputSchema: map[string]interface{}{
@@ -135,7 +135,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupConfigDisable)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.config_test",
 		Description: "Test S3 connectivity using the configured credentials.",
 		InputSchema: map[string]interface{}{
@@ -146,7 +146,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupConfigTest)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.status",
 		Description: "List per-device backup status across the organization.",
 		InputSchema: map[string]interface{}{
@@ -161,7 +161,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupStatusList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.show",
 		Description: "Show backup status for a single device.",
 		InputSchema: map[string]interface{}{
@@ -174,7 +174,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupShow)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.enable",
 		Description: "Enable backup for a single device.",
 		InputSchema: map[string]interface{}{
@@ -187,7 +187,7 @@ func (s *Server) registerBackupTools() {
 		},
 	}, s.handleBackupDeviceEnable)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.backup.disable",
 		Description: "Disable backup for a single device. Requires confirm=true.",
 		InputSchema: map[string]interface{}{

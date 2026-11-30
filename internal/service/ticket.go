@@ -402,14 +402,45 @@ func (s *Service) ticketUpload(ctx context.Context, r ticketRoutes, code, path s
 	if info.Size() == 0 {
 		return nil, &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("%s is empty", path)}
 	}
+	// The allowlist is judged on the symlink-resolved path, and that path is
+	// what gets opened.
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("cannot read %s: %v", path, err), Err: err}
+	}
+	if real, err = filepath.Abs(real); err != nil {
+		return nil, &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("cannot read %s: %v", path, err), Err: err}
+	}
+	if err := s.refuseOutsideUploadDirs(path, real); err != nil {
+		return nil, err
+	}
+
+	// The file is opened once and the own-file check is made on that
+	// handle, so it judges the very file that is sent: a hard link, a
+	// different case on a case-insensitive disk, or a symlink swapped in
+	// after the allowlist check is still caught. The allowlist itself is
+	// judged on the path above, so a local writer who swaps a directory
+	// between that check and the open can point it elsewhere.
+	f, err := os.Open(real)
+	if err != nil {
+		return nil, &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("cannot read %s: %v", path, err), Err: err}
+	}
+	defer func() { _ = f.Close() }()
+	opened, err := f.Stat()
+	if err != nil {
+		return nil, &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("cannot read %s: %v", path, err), Err: err}
+	}
+	if !opened.Mode().IsRegular() || opened.Size() != info.Size() {
+		return nil, &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("%s changed while it was being read", path)}
+	}
+	if err := refuseOwnFile(path, opened); err != nil {
+		return nil, err
+	}
 
 	size := info.Size()
+	// The single 401 retry re-reads the body from the same handle.
 	open := func() (io.ReadCloser, int64, error) {
-		f, err := os.Open(path)
-		if err != nil {
-			return nil, 0, &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("cannot read %s: %v", path, err), Err: err}
-		}
-		return f, size, nil
+		return io.NopCloser(io.NewSectionReader(f, 0, size)), size, nil
 	}
 
 	params := map[string]string{"filename": filepath.Base(path)}
@@ -573,7 +604,7 @@ func (s *Service) ticketDownload(ctx context.Context, r ticketRoutes, code, uuid
 		return nil, err
 	}
 
-	target, err := resolveDownloadPath(dest, att.Filename)
+	target, err := resolveDownloadPath(dest, code, att.Filename)
 	if err != nil {
 		return nil, err
 	}
@@ -597,7 +628,11 @@ func (s *Service) ticketDownload(ctx context.Context, r ticketRoutes, code, uuid
 
 	tmp, err := os.CreateTemp(filepath.Dir(target), ".ndcli-download-*")
 	if err != nil {
-		return nil, wrapAPI("failed to create temporary file: %v", err)
+		return nil, &Error{
+			Code:    CodeDestinationUnwritable,
+			Message: fmt.Sprintf("cannot write in %s: %v", filepath.Dir(target), err),
+			Err:     err,
+		}
 	}
 	tmpName := tmp.Name()
 	cleanup := func() {
@@ -749,25 +784,32 @@ func copyNoReplace(src, dst string) error {
 	return nil
 }
 
-// resolveDownloadPath decides where an attachment lands: an explicit dest
-// (a directory means "inside it"), or the attachment's own filename in the
-// working directory. The server-sanitized filename is reduced to its base
-// name regardless, so nothing can escape the chosen directory.
-func resolveDownloadPath(dest, filename string) (string, error) {
-	safe := filepath.Base(filepath.FromSlash(filename))
-	if safe == "" || safe == "." || safe == ".." || safe == string(filepath.Separator) {
-		safe = "attachment"
+// resolveDownloadPath decides where an attachment lands: an explicit
+// destination file as given, or a new name (downloadName) inside the
+// destination directory, the working directory when dest is empty. The
+// result is absolute, so the path reported is the one written.
+func resolveDownloadPath(dest, code, filename string) (string, error) {
+	target := dest
+	isDir := dest == ""
+	if !isDir {
+		if info, err := os.Stat(dest); err == nil && info.IsDir() {
+			isDir = true
+		} else if strings.HasSuffix(dest, string(filepath.Separator)) {
+			return "", &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("destination directory %s does not exist", dest)}
+		}
 	}
-	if dest == "" {
-		return safe, nil
+	if isDir {
+		name, err := downloadName(code, filename)
+		if err != nil {
+			return "", wrapAPI("%v", err)
+		}
+		target = filepath.Join(dest, name)
 	}
-	if info, err := os.Stat(dest); err == nil && info.IsDir() {
-		return filepath.Join(dest, safe), nil
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return "", &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("cannot resolve %s: %v", target, err)}
 	}
-	if strings.HasSuffix(dest, string(filepath.Separator)) {
-		return "", &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("destination directory %s does not exist", dest)}
-	}
-	return dest, nil
+	return abs, nil
 }
 
 // --- org-side public API ---

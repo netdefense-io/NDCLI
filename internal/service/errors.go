@@ -20,7 +20,11 @@ const (
 	// overwrite parameter over MCP — while the shared message stays
 	// surface-neutral.
 	CodeDestinationExists = "DESTINATION_EXISTS"
-	CodeAPIError          = "API_ERROR"
+	// CodeDestinationUnwritable is returned when a download cannot create
+	// its file in the destination directory; each front-end adds its own
+	// way to choose another one.
+	CodeDestinationUnwritable = "DESTINATION_UNWRITABLE"
+	CodeAPIError              = "API_ERROR"
 	// CodeServerTooOld is returned when the control plane answers a write in a
 	// way that shows it predates the feature the request needs: it ignored a
 	// field it does not know, and either refused the request as empty or did

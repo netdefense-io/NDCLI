@@ -276,7 +276,7 @@ func (s *Server) registerFirmwareTools() {
 		if len(required) > 0 {
 			schema["required"] = required
 		}
-		s.mcpServer.AddTool(&mcp.Tool{Name: name, Description: description, InputSchema: schema}, handler)
+		s.addTool(&mcp.Tool{Name: name, Description: description, InputSchema: schema}, handler)
 	}
 	orgOnly := func(in *firmwareOrgInput) string { return in.Organization }
 	pageProps := map[string]interface{}{

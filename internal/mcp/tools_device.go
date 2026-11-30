@@ -33,7 +33,7 @@ const deviceFactsDescription = "Devices whose agent reports them also carry `fac
 // registerDeviceTools registers all device-related tools.
 func (s *Server) registerDeviceTools() {
 	// ndcli.device.list
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.device.list",
 		Description: "List managed firewall devices in an organization with optional filtering. " +
 			deviceOnlineDescription + " " + deviceFactsDescription + " " + deviceKeyStateDescription,
@@ -59,7 +59,7 @@ func (s *Server) registerDeviceTools() {
 	}, s.handleDeviceList)
 
 	// ndcli.device.describe
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.device.describe",
 		Description: "Get detailed information about a specific device. " +
 			deviceOnlineDescription + " " + deviceFactsDescription + " " + deviceKeyStateDescription,
@@ -74,7 +74,7 @@ func (s *Server) registerDeviceTools() {
 	}, s.handleDeviceDescribe)
 
 	// ndcli.device.approve
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.device.approve",
 		Description: "Approve a pending device to enable management",
 		InputSchema: map[string]interface{}{
@@ -88,7 +88,7 @@ func (s *Server) registerDeviceTools() {
 	}, s.handleDeviceApprove)
 
 	// ndcli.device.approve_all
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.device.approve_all",
 		Description: "Approve every PENDING device in the organization. Requires confirm=true to execute; without it, returns a count preview.",
 		InputSchema: map[string]interface{}{
@@ -101,7 +101,7 @@ func (s *Server) registerDeviceTools() {
 	}, s.handleDeviceApproveAll)
 
 	// ndcli.device.rename
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.device.rename",
 		Description: "Rename a device. Requires confirm=true to execute.",
 		InputSchema: map[string]interface{}{
@@ -120,7 +120,7 @@ func (s *Server) registerDeviceTools() {
 	// clause that other confirm=true tools do not: every other irreversible
 	// tool loses a control-plane record, while this one also wipes and
 	// uninstalls a remote box the model cannot inspect or restore.
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.device.remove",
 		Description: "Remove a device from management. " + service.DeviceRemoveConsequence +
 			" Always ask the user to confirm before calling this with confirm=true. Requires confirm=true to execute.",
@@ -136,7 +136,7 @@ func (s *Server) registerDeviceTools() {
 	}, s.handleDeviceRemove)
 
 	// ndcli.device.rebind_token
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.device.rebind_token",
 		Description: "Issue a one-time signing-key re-bind token for a device. The raw token is returned once and never echoed again. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -152,7 +152,7 @@ func (s *Server) registerDeviceTools() {
 	}, s.handleDeviceRebindToken)
 
 	// ndcli.device.snippets
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.device.snippets",
 		Description: "Get all configuration snippets that apply to a device. Traverses device → OUs → templates → snippets hierarchy.",
 		InputSchema: map[string]interface{}{
@@ -341,8 +341,11 @@ func (s *Server) handleDeviceApproveAll(ctx context.Context, req *mcp.CallToolRe
 		return s.previewResult("approve", fmt.Sprintf("%d pending devices: %v", len(names), names))
 	}
 
-	results, err := s.svc.DeviceApproveAll(apiCtx, org)
-	if err != nil {
+	// Behind the approval prompt, only the devices the user saw are approved.
+	var results []service.DeviceApprovalResult
+	if names, ok := approvedDevices(ctx); ok {
+		results = s.svc.DeviceApproveEach(apiCtx, org, names)
+	} else if results, err = s.svc.DeviceApproveAll(apiCtx, org); err != nil {
 		return s.errorResult(err)
 	}
 

@@ -128,6 +128,7 @@ var supportAttachmentDeleteCmd = &cobra.Command{
 var supportDownloadCmd = &cobra.Command{
 	Use:   "download <code> <attachment-uuid>",
 	Short: "Download a ticket attachment",
+	Long:  attachmentDownloadLong,
 	Args:  cobra.ExactArgs(2),
 	RunE:  runSupportDownload,
 }
@@ -172,8 +173,8 @@ func init() {
 
 	supportAttachmentDeleteCmd.Flags().Bool("force", false, "Skip the confirmation prompt")
 
-	supportDownloadCmd.Flags().String("dest", "", "Destination file or directory (default: the attachment's filename here)")
-	supportDownloadCmd.Flags().Bool("overwrite", false, "Replace an existing file at the destination")
+	supportDownloadCmd.Flags().String("dest", "", "Destination file, or a directory to save into under a new name (default: the working directory)")
+	supportDownloadCmd.Flags().Bool("overwrite", false, "Replace an existing file when --dest names a file")
 }
 
 func runSupportMe(cmd *cobra.Command, args []string) error {

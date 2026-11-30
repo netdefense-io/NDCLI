@@ -172,7 +172,7 @@ func applyClearInt(value *int, clear bool) *int {
 // registerNetworkTools registers every VPN network/member/link/prefix tool.
 func (s *Server) registerNetworkTools() {
 	// --- Networks ---
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.list",
 		Description: "List VPN networks in an organization.",
 		InputSchema: map[string]interface{}{
@@ -185,7 +185,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.describe",
 		Description: "Get a VPN network's details.",
 		InputSchema: map[string]interface{}{
@@ -198,7 +198,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkDescribe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.create",
 		Description: "Create a VPN network.",
 		InputSchema: map[string]interface{}{
@@ -217,7 +217,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.update",
 		Description: "Update a VPN network. Use clear_mtu / clear_keepalive to set those fields back to NULL on the server. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -239,7 +239,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkUpdate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.delete",
 		Description: "Delete a VPN network. Requires confirm=true. Removes all members, links, and prefixes.",
 		InputSchema: map[string]interface{}{
@@ -254,7 +254,7 @@ func (s *Server) registerNetworkTools() {
 	}, s.handleNetworkDelete)
 
 	// --- Members ---
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.member_list",
 		Description: "List members of a VPN network.",
 		InputSchema: map[string]interface{}{
@@ -269,7 +269,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkMemberList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.member_describe",
 		Description: "Get a VPN member's details (including endpoint, keys, transit hub).",
 		InputSchema: map[string]interface{}{
@@ -283,7 +283,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkMemberDescribe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.member_add",
 		Description: "Attach a device to a VPN network as a HUB or SPOKE.",
 		InputSchema: map[string]interface{}{
@@ -306,7 +306,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkMemberAdd)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.member_update",
 		Description: "Update a VPN member. Use clear_<field> booleans to set string/int fields back to NULL on the server (e.g. clear endpoint_host, transit_via_hub). Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -336,7 +336,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkMemberUpdate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.member_remove",
 		Description: "Remove a member from a VPN network. Requires confirm=true. Hub removal disconnects every spoke that depended on it.",
 		InputSchema: map[string]interface{}{
@@ -352,7 +352,7 @@ func (s *Server) registerNetworkTools() {
 	}, s.handleNetworkMemberRemove)
 
 	// --- Links ---
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.link_list",
 		Description: "List effective VPN connections (implicit hub-spoke + hub-hub + explicit links). Set raw=true to return only the link database rows; otherwise returns the computed connection view, optionally filtered to a single device.",
 		InputSchema: map[string]interface{}{
@@ -369,7 +369,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkLinkList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.link_create",
 		Description: "Create a VPN link / override between two members. For implicit hub-spoke pairs this acts as an override (e.g. to disable the auto connection or attach a PSK).",
 		InputSchema: map[string]interface{}{
@@ -386,7 +386,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkLinkCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.link_describe",
 		Description: "Describe an effective VPN connection between two devices. Works for both explicit links and implicit hub/spoke pairs (no row in the link table).",
 		InputSchema: map[string]interface{}{
@@ -401,7 +401,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkLinkDescribe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.link_update",
 		Description: "Update an explicit VPN link. Requires confirm=true. (For implicit pairs without an existing override, use link_create instead.)",
 		InputSchema: map[string]interface{}{
@@ -419,7 +419,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkLinkUpdate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.link_delete",
 		Description: "Delete a VPN link. For explicit links this disconnects the pair; for implicit overrides this restores the automatic connection. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -436,7 +436,7 @@ func (s *Server) registerNetworkTools() {
 	}, s.handleNetworkLinkDelete)
 
 	// --- Prefixes ---
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.prefix_list",
 		Description: "List the prefixes a VPN member is publishing.",
 		InputSchema: map[string]interface{}{
@@ -452,7 +452,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkPrefixList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.prefix_add",
 		Description: "Publish a prefix (named variable) on a VPN member.",
 		InputSchema: map[string]interface{}{
@@ -469,7 +469,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkPrefixAdd)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.prefix_update",
 		Description: "Toggle the publish flag on a member prefix. Requires both publish and confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -486,7 +486,7 @@ func (s *Server) registerNetworkTools() {
 		},
 	}, s.handleNetworkPrefixUpdate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.network.prefix_remove",
 		Description: "Remove a published prefix from a member. Requires confirm=true.",
 		InputSchema: map[string]interface{}{

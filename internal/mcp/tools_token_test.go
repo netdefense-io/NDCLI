@@ -148,6 +148,8 @@ func newStaticAuthTestServerWithAPI(t *testing.T, srv *httptest.Server, org stri
 		config:          cfg,
 		consoleSessions: newConsoleSessionManager(),
 		// authManager intentionally left nil — matches static-PAT mode.
+		// The user approves every gated call; approval_test.go tests the gate.
+		ask: approveEveryCall,
 	}
 }
 

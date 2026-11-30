@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,6 +69,72 @@ func TestParseArgs(t *testing.T) {
 			}
 			if tc.wantErr == "" && opts.configPath != tc.wantConf {
 				t.Errorf("config path = %q, want %q", opts.configPath, tc.wantConf)
+			}
+		})
+	}
+}
+
+func TestParseArgsReadOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		env     string
+		want    bool
+		wantErr string
+	}{
+		{name: "default", want: false},
+		{name: "--read-only", args: []string{"--read-only"}, want: true},
+		{name: "NDCLI_MCP_READ_ONLY=true", env: "true", want: true},
+		{name: "NDCLI_MCP_READ_ONLY=1", env: "1", want: true},
+		{name: "NDCLI_MCP_READ_ONLY=false", env: "false", want: false},
+		{name: "the flag wins over a false variable", args: []string{"--read-only"}, env: "false", want: true},
+		{name: "a value that is not a boolean", env: "yes please", wantErr: "NDCLI_MCP_READ_ONLY"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("NDCLI_MCP_READ_ONLY", tc.env)
+			opts, err := parseArgs(tc.args, io.Discard)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want one naming %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if opts.server.ReadOnly != tc.want {
+				t.Errorf("readOnly = %v, want %v", opts.server.ReadOnly, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseArgsApproval(t *testing.T) {
+	for _, tc := range []struct {
+		env     string
+		want    bool
+		wantErr bool
+	}{
+		{env: "", want: false},
+		{env: "on", want: false},
+		{env: "off", want: true},
+		{env: "false", wantErr: true},
+		{env: "OFF", wantErr: true},
+	} {
+		t.Run(tc.env, func(t *testing.T) {
+			t.Setenv("NDCLI_MCP_APPROVAL", tc.env)
+			opts, err := parseArgs(nil, io.Discard)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "NDCLI_MCP_APPROVAL") {
+					t.Fatalf("err = %v, want one naming NDCLI_MCP_APPROVAL", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if opts.server.NoApproval != tc.want {
+				t.Errorf("NoApproval = %v, want %v", opts.server.NoApproval, tc.want)
 			}
 		})
 	}

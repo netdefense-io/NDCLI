@@ -37,8 +37,12 @@ var softwareListCmd = &cobra.Command{
 var softwareCreateCmd = &cobra.Command{
 	Use:   "create <name>",
 	Short: "Create a new software policy",
-	Args:  cobra.ExactArgs(1),
-	RunE:  runSoftwareCreate,
+	Long: `Create a new software policy, empty unless --content or --file seeds it.
+
+Content that adds or changes a repository or an external package needs a
+superuser signed in interactively, as add-repo and add-external do.`,
+	Args: cobra.ExactArgs(1),
+	RunE: runSoftwareCreate,
 }
 
 var softwareDescribeCmd = &cobra.Command{
@@ -50,16 +54,24 @@ var softwareDescribeCmd = &cobra.Command{
 }
 
 var softwareEditCmd = &cobra.Command{
-	Use:               "edit <name>",
-	Short:             "Edit software policy content in an external editor",
+	Use:   "edit <name>",
+	Short: "Edit software policy content in an external editor",
+	Long: `Edit software policy content in an external editor.
+
+Content that adds or changes a repository or an external package needs a
+superuser signed in interactively, as add-repo and add-external do.`,
 	Args:              cobra.ExactArgs(1),
 	ValidArgsFunction: completeSoftwarePolicies,
 	RunE:              runSoftwareEdit,
 }
 
 var softwareUpdateContentCmd = &cobra.Command{
-	Use:               "update-content <name> <file>",
-	Short:             "Update software policy content from a file",
+	Use:   "update-content <name> <file>",
+	Short: "Update software policy content from a file",
+	Long: `Update software policy content from a file.
+
+Content that adds or changes a repository or an external package needs a
+superuser signed in interactively, as add-repo and add-external do.`,
 	Args:              cobra.ExactArgs(2),
 	ValidArgsFunction: completeSoftwarePolicies,
 	RunE:              runSoftwareUpdateContent,
@@ -146,7 +158,13 @@ inferred from the flags you pass (--fingerprint implies fingerprints,
 requested explicitly with --signature-type none, and the server accepts
 it, or a non-https --url, only when the organization allows unverified
 repositories ('ndcli org unverified-repos allow', a superuser's choice;
-'ndcli org describe' shows it).`,
+'ndcli org describe' shows it).
+
+A repository makes devices trust the key it names, so adding or changing
+one needs a superuser signed in interactively; the server refuses a
+member with read-write access and a personal access token. A read-write
+member can still require, block or waive packages in a policy that has
+repositories; only changes to the repositories themselves need a superuser.`,
 	Example: `  ndcli software add-repo baseline --name mimugmail \
     --url 'https://opn-repo.routerperformance.net/repo/${ABI}' \
     --priority 5 --fingerprint sha256:<64-hex>`,
@@ -162,7 +180,11 @@ var softwareRemoveRepoCmd = &cobra.Command{
 
 The repository configuration is removed from every device the policy
 reaches on the next sync. Packages already installed from it stay
-installed — removing a repository is not an uninstall.`,
+installed — removing a repository is not an uninstall.
+
+While the policy keeps another repository or external package, removing
+one needs a superuser signed in interactively; removing the last one does
+not.`,
 	Args:              cobra.ExactArgs(2),
 	ValidArgsFunction: completeSoftwarePolicyRepos,
 	RunE:              runSoftwareRemoveRepo,
@@ -179,6 +201,12 @@ required when adding a package that does not exist yet: pkg add takes a
 URL, not a package identity, so the policy has to state which package
 the URL is expected to deliver for the agent to tell "already installed"
 from "not yet installed".
+
+An external package is unverified: pkg add checks no signature on it,
+whatever its URL. Adding or changing one needs a superuser signed in
+interactively (the server refuses a member with read-write access and a
+personal access token), and the organization must allow unverified
+sources ('ndcli org unverified-repos allow').
 
 The entry is identified by --name; the same name at a new --version
 updates the entry rather than adding a second one. Flags you leave out
@@ -197,7 +225,11 @@ var softwareRemoveExternalCmd = &cobra.Command{
 
 The device stops being asked to install it. Like remove-repo, this is
 not an uninstall — an already-installed package stays installed. Use
-block-package if you want it removed from the device.`,
+block-package if you want it removed from the device.
+
+While the policy keeps another repository or external package, removing
+one needs a superuser signed in interactively; removing the last one does
+not.`,
 	Args:              cobra.ExactArgs(2),
 	ValidArgsFunction: completeSoftwarePolicyExternals,
 	RunE:              runSoftwareRemoveExternal,

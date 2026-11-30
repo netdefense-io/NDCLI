@@ -57,7 +57,7 @@ const backupSkipCodeGuide = "BACKUP_NOT_ENABLED (backup is off for the device), 
 // has no payload, time or schedule, so it takes none of the scheduling
 // parameters the other ndcli.run.* tools share.
 func (s *Server) registerRunBackupTool() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.run.backup",
 		Description: "Back up devices now: start a configuration backup on the targeted devices. " +
 			"Only devices that have backup enabled are backed up. A targeted device that has backup off, is disabled or " +

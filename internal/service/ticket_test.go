@@ -12,10 +12,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/adrg/xdg"
+
 	"github.com/netdefense-io/NDCLI/internal/api"
+	"github.com/netdefense-io/NDCLI/internal/config"
 	"github.com/netdefense-io/NDCLI/internal/models"
 )
 
@@ -634,15 +638,116 @@ func TestValidateTicketSort(t *testing.T) {
 
 func TestResolveDownloadPath(t *testing.T) {
 	dir := t.TempDir()
-	// A directory destination puts the attachment inside it.
-	got, err := resolveDownloadPath(dir, "notes.txt")
-	if err != nil || got != filepath.Join(dir, "notes.txt") {
+	// A directory destination gets a new name inside it; the stored
+	// filename is never used, and an inert extension is kept.
+	got, err := resolveDownloadPath(dir, "Ab12Cd34", "notes.TXT")
+	if err != nil || filepath.Dir(got) != dir ||
+		!regexp.MustCompile(`^netdefense-Ab12Cd34-[a-z2-7]{8}\.txt$`).MatchString(filepath.Base(got)) {
 		t.Errorf("directory dest = %q, %v", got, err)
 	}
-	// A traversal-shaped filename is reduced to its base name.
-	got, err = resolveDownloadPath("", "../../etc/passwd")
-	if err != nil || got != "passwd" {
-		t.Errorf("traversal filename = %q, %v", got, err)
+	// An explicit file destination is used as given.
+	file := filepath.Join(dir, "mine.bin")
+	if got, err := resolveDownloadPath(file, "Ab12Cd34", ".zshenv"); err != nil || got != file {
+		t.Errorf("file dest = %q, %v", got, err)
+	}
+	// No destination: the working directory, as an absolute path.
+	got, err = resolveDownloadPath("", "Ab12Cd34", "../../etc/passwd")
+	wd, _ := os.Getwd()
+	if err != nil || filepath.Dir(got) != wd {
+		t.Errorf("default dest = %q, %v", got, err)
+	}
+}
+
+func TestDownloadNameNeverUsesTheStoredName(t *testing.T) {
+	for filename, wantExt := range map[string]string{
+		".zshenv":        "",
+		".bash_profile":  "",
+		"capture.pcap":   ".pcap",
+		"run.command":    "",
+		"setup.exe":      "",
+		"evil.sh":        "",
+		"..":             "",
+		"a\x1b[2Jb.txt":  ".txt",
+		"archive.tar.gz": ".gz",
+		"no-extension":   "",
+		"x.desktop":      "",
+		"shortcut.LNK":   "",
+	} {
+		got, err := downloadName("Ab12Cd34", filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := regexp.MustCompile(`^netdefense-Ab12Cd34-[a-z2-7]{8}` + regexp.QuoteMeta(wantExt) + `$`)
+		if !want.MatchString(got) {
+			t.Errorf("downloadName(%q) = %q, want extension %q", filename, got, wantExt)
+		}
+	}
+	a, _ := downloadName("Ab12Cd34", "x.txt")
+	b, _ := downloadName("Ab12Cd34", "x.txt")
+	if a == b {
+		t.Errorf("two downloads got the same name %q", a)
+	}
+}
+
+func TestTicketAttachmentUpload_RefusesNdcliOwnFiles(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("no request may be sent, got %s %s", r.Method, r.URL.Path)
+	}))
+	defer srv.Close()
+
+	confDir := t.TempDir()
+	conf := filepath.Join(confDir, "dev.yaml")
+	if err := config.Load(conf); err != nil {
+		t.Fatal(err)
+	}
+	xdgDir := t.TempDir()
+	oldXDG := xdg.ConfigHome
+	xdg.ConfigHome = xdgDir
+	t.Cleanup(func() { xdg.ConfigHome = oldXDG })
+
+	write := func(path string) string {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("secret"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	other := t.TempDir()
+	link := filepath.Join(other, "innocent.txt")
+	if err := os.Symlink(write(filepath.Join(confDir, "auth-api.example.test.json")), link); err != nil {
+		t.Fatal(err)
+	}
+
+	// A hard link elsewhere is the same file.
+	hard := filepath.Join(other, "copy.json")
+	if err := os.Link(write(filepath.Join(confDir, "auth.json")), hard); err != nil {
+		t.Fatal(err)
+	}
+	own := []string{hard}
+	// On a case-insensitive disk (macOS, Windows) another spelling is the
+	// same file too.
+	upper := filepath.Join(confDir, "AUTH.JSON")
+	if _, err := os.Stat(upper); err == nil {
+		own = append(own, upper)
+	}
+
+	svc := newTestService(t, srv)
+	for _, path := range append(own,
+		conf,
+		filepath.Join(confDir, "auth.json"),
+		filepath.Join(confDir, "auth-api.example.test.json"),
+		link,
+		write(filepath.Join(xdgDir, "ndcli", "config.yaml")),
+		write(filepath.Join(xdgDir, "ndcli", "sub", "anything.txt")),
+	) {
+		_, err := svc.TicketAttachmentUpload(context.Background(), "acme", path)
+		var svcErr *Error
+		if !errors.As(err, &svcErr) || svcErr.Code != CodeInvalidInput || !strings.Contains(svcErr.Message, "never uploaded") {
+			t.Errorf("upload of %s: err = %v, want the own-file refusal", path, err)
+		}
 	}
 }
 
@@ -730,5 +835,88 @@ func TestTicketFindAttachment_ShortThreadSaysNotOnTicket(t *testing.T) {
 		filepath.Join(t.TempDir(), "out"), false)
 	if err == nil || !strings.Contains(err.Error(), "is not on ticket") {
 		t.Fatalf("expected the definite answer for a fully scanned thread, got %v", err)
+	}
+}
+
+func TestConfineUploadsTo(t *testing.T) {
+	var posts int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		posts++
+		ticketJSON(t, w, 201, models.TicketAttachment{UUID: "u-1", Filename: "a.txt"})
+	}))
+	defer srv.Close()
+
+	write := func(path string) string {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	allowed := t.TempDir()
+	outside := write(filepath.Join(t.TempDir(), "secret.txt"))
+	inside := write(filepath.Join(allowed, "a.txt"))
+	nested := write(filepath.Join(allowed, "sub", "b.txt"))
+	escape := filepath.Join(allowed, "escape.txt")
+	if err := os.Symlink(outside, escape); err != nil {
+		t.Fatal(err)
+	}
+	// A symlinked allowlist entry is judged by where it points.
+	linkedDir := filepath.Join(t.TempDir(), "linked")
+	if err := os.Symlink(allowed, linkedDir); err != nil {
+		t.Fatal(err)
+	}
+
+	refused := func(svc *Service, path, want string) {
+		t.Helper()
+		_, err := svc.TicketAttachmentUpload(context.Background(), "acme", path)
+		var svcErr *Error
+		if !errors.As(err, &svcErr) || svcErr.Code != CodeInvalidInput || !strings.Contains(svcErr.Message, want) {
+			t.Errorf("upload of %s: err = %v, want a refusal naming %q", path, err, want)
+		}
+	}
+
+	// Not confined: the CLI uploads what its user names.
+	svc := newTestService(t, srv)
+	if _, err := svc.TicketAttachmentUpload(context.Background(), "acme", outside); err != nil {
+		t.Fatalf("unconfined upload: %v", err)
+	}
+
+	// Confined with nothing listed: every upload is refused, naming the key.
+	svc.ConfineUploadsTo(nil)
+	refused(svc, inside, UploadDirsKey)
+
+	// A relative entry means nothing and is ignored.
+	svc.ConfineUploadsTo([]string{"relative/dir"})
+	refused(svc, inside, UploadDirsKey)
+
+	svc.ConfineUploadsTo([]string{linkedDir})
+	for _, p := range []string{inside, nested} {
+		if _, err := svc.TicketAttachmentUpload(context.Background(), "acme", p); err != nil {
+			t.Errorf("upload of %s inside the allowlist: %v", p, err)
+		}
+	}
+	refused(svc, outside, "outside the directories")
+	refused(svc, escape, "outside the directories")
+	if posts != 3 {
+		t.Errorf("requests sent = %d, want 3 (refusals send nothing)", posts)
+	}
+}
+
+func TestConfineUploadsToExpandsHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	svc := New(nil, nil, nil)
+	ignored := svc.ConfineUploadsTo([]string{"~/support", "~", "support"})
+	want := []string{resolved(filepath.Join(home, "support")), resolved(home)}
+	if len(svc.uploadDirs) != 2 || svc.uploadDirs[0] != want[0] || svc.uploadDirs[1] != want[1] {
+		t.Errorf("uploadDirs = %v, want %v", svc.uploadDirs, want)
+	}
+	if len(ignored) != 1 || ignored[0] != "support" {
+		t.Errorf("ignored = %v, want [support]", ignored)
 	}
 }

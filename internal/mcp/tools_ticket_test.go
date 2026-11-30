@@ -16,7 +16,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/netdefense-io/NDCLI/internal/config"
 	"github.com/netdefense-io/NDCLI/internal/models"
+	"github.com/netdefense-io/NDCLI/internal/service"
 )
 
 func ticketJSON(t *testing.T, w http.ResponseWriter, status int, v interface{}) {
@@ -188,43 +190,50 @@ func ticketDownloadTestServer(t *testing.T, content []byte) *httptest.Server {
 	}))
 }
 
-func TestTicketAttachmentDownloadCore_PathAndOverwrite(t *testing.T) {
+// TestTicketAttachmentDownloadCore_RefusesPathAndOverwrite holds the MCP
+// confinement: the model picks path and overwrite, so both are refused and
+// the only write is a new file under a name the client picked.
+func TestTicketAttachmentDownloadCore_RefusesPathAndOverwrite(t *testing.T) {
 	content := []byte("captured bytes")
 	srv := ticketDownloadTestServer(t, content)
 	defer srv.Close()
 
 	dir := t.TempDir()
-	dest := filepath.Join(dir, "saved.txt")
+	t.Chdir(dir)
 	s := newTestServer(t, srv, "acme")
-	in := &ticketDownloadInput{Code: "Ab12Cd34", UUID: "22222222-2222-2222-2222-222222222222", Path: dest}
-
-	result, err := s.ticketAttachmentDownloadCore(context.Background(), in)
-	if err != nil {
-		t.Fatalf("core: %v", err)
+	for _, in := range []*ticketDownloadInput{
+		{Code: "Ab12Cd34", UUID: "22222222-2222-2222-2222-222222222222", Path: filepath.Join(dir, ".zshenv")},
+		{Code: "Ab12Cd34", UUID: "22222222-2222-2222-2222-222222222222", Overwrite: true},
+	} {
+		result, _ := s.ticketAttachmentDownloadCore(context.Background(), in)
+		var resp ToolResponse
+		decodeToolResult(t, result, &resp)
+		if resp.Success || resp.Error.Code != "INVALID_INPUT" {
+			t.Errorf("path=%q overwrite=%v: want INVALID_INPUT, got %+v", in.Path, in.Overwrite, resp)
+		}
 	}
-	var resp ToolResponse
-	decodeToolResult(t, result, &resp)
-	if !resp.Success {
-		t.Fatalf("expected success, got %+v", resp.Error)
-	}
-	if got, _ := os.ReadFile(dest); string(got) != string(content) {
-		t.Errorf("file = %q", got)
-	}
-
-	// A second call without overwrite must refuse rather than replace.
-	result, _ = s.ticketAttachmentDownloadCore(context.Background(), in)
-	resp = ToolResponse{}
-	decodeToolResult(t, result, &resp)
-	if resp.Success {
-		t.Fatal("expected the second download to refuse to overwrite")
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("a refused download wrote %d entries", len(entries))
 	}
 
-	in.Overwrite = true
-	result, _ = s.ticketAttachmentDownloadCore(context.Background(), in)
-	resp = ToolResponse{}
-	decodeToolResult(t, result, &resp)
-	if !resp.Success {
-		t.Fatalf("expected overwrite=true to succeed, got %+v", resp.Error)
+	// Two plain downloads land as two new files, never on each other.
+	in := &ticketDownloadInput{Code: "Ab12Cd34", UUID: "22222222-2222-2222-2222-222222222222"}
+	for range 2 {
+		result, _ := s.ticketAttachmentDownloadCore(context.Background(), in)
+		var resp ToolResponse
+		decodeToolResult(t, result, &resp)
+		if !resp.Success {
+			t.Fatalf("expected success, got %+v", resp.Error)
+		}
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 2 {
+		t.Fatalf("want 2 files, got %d", len(entries))
+	}
+	for _, e := range entries {
+		if got, _ := os.ReadFile(filepath.Join(dir, e.Name())); string(got) != string(content) {
+			t.Errorf("%s = %q", e.Name(), got)
+		}
 	}
 }
 
@@ -308,9 +317,9 @@ func TestTicketAttachmentTransfers_NotBoundByJSONTimeout(t *testing.T) {
 	}
 
 	// Download: same, and it still verifies the digest.
+	t.Chdir(dir)
 	result, _ = s.ticketAttachmentDownloadCore(context.Background(), &ticketDownloadInput{
 		Code: "Ab12Cd34", UUID: "44444444-4444-4444-4444-444444444444",
-		Path: filepath.Join(dir, "out.bin"),
 	})
 	resp = ToolResponse{}
 	decodeToolResult(t, result, &resp)
@@ -374,6 +383,87 @@ func TestTicketCreateCore_DiscardsUploadsWhenThePostFails(t *testing.T) {
 	}
 	if len(deleted) != 1 || deleted[0] != "66666666-6666-6666-6666-666666666666" {
 		t.Errorf("expected the staged upload to be discarded, got %v", deleted)
+	}
+}
+
+// TestTicketAttachmentDownloadCore_DownloadDir covers mcp.download_dir: the
+// renamed file lands there, a directory that does not exist is refused
+// naming the key, and an unwritable working directory says how to fix it.
+func TestTicketAttachmentDownloadCore_DownloadDir(t *testing.T) {
+	srv := ticketDownloadTestServer(t, []byte("captured bytes"))
+	defer srv.Close()
+	in := &ticketDownloadInput{Code: "Ab12Cd34", UUID: "22222222-2222-2222-2222-222222222222"}
+	call := func(s *Server) ToolResponse {
+		t.Helper()
+		result, _ := s.ticketAttachmentDownloadCore(context.Background(), in)
+		var resp ToolResponse
+		decodeToolResult(t, result, &resp)
+		return resp
+	}
+
+	s := newTestServer(t, srv, "acme")
+	s.config = &config.Config{}
+	dir := t.TempDir()
+	s.config.MCP.DownloadDir = dir
+	if resp := call(s); !resp.Success {
+		t.Fatalf("download into %s: %+v", dir, resp.Error)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), "netdefense-Ab12Cd34-") {
+		t.Errorf("want one renamed file in %s, got %v", dir, entries)
+	}
+
+	s.config.MCP.DownloadDir = filepath.Join(dir, "missing")
+	if resp := call(s); resp.Success || !strings.Contains(resp.Error.Message, service.DownloadDirKey) {
+		t.Errorf("a missing download_dir must be refused naming the key: %+v", resp)
+	}
+
+	if os.Geteuid() == 0 {
+		t.Skip("root writes into a read-only directory")
+	}
+	s.config.MCP.DownloadDir = ""
+	locked := t.TempDir()
+	if err := os.Chmod(locked, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+	t.Chdir(locked)
+	resp := call(s)
+	if resp.Success || resp.Error.Code != service.CodeDestinationUnwritable || !strings.Contains(resp.Error.Message, service.DownloadDirKey) {
+		t.Errorf("an unwritable working directory must name %s: %+v", service.DownloadDirKey, resp)
+	}
+}
+
+// TestUploadAttachPaths_RefusedUntilADirectoryIsListed holds the operator's
+// rule: with nothing under mcp.attachment_dirs, attach_paths uploads nothing
+// and the refusal names the key.
+func TestUploadAttachPaths_RefusedUntilADirectoryIsListed(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("no request may be sent, got %s %s", r.Method, r.URL.Path)
+	}))
+	defer srv.Close()
+
+	path := filepath.Join(t.TempDir(), "log.txt")
+	if err := os.WriteFile(path, []byte("log"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestServer(t, srv, "acme")
+	s.svc.ConfineUploadsTo(nil)
+
+	_, _, errResult := s.uploadAttachPaths("acme", nil, []string{path})
+	if errResult == nil {
+		t.Fatal("expected a refusal")
+	}
+	var resp ToolResponse
+	decodeToolResult(t, errResult, &resp)
+	if resp.Error == nil || !strings.Contains(resp.Error.Message, service.UploadDirsKey) {
+		t.Errorf("the refusal should name %s: %+v", service.UploadDirsKey, resp.Error)
+	}
+
+	result, _ := s.ticketAttachmentUploadCore(context.Background(), &ticketAttachmentUploadInput{Path: path})
+	resp = ToolResponse{}
+	decodeToolResult(t, result, &resp)
+	if resp.Success {
+		t.Error("attachment_upload must be refused too")
 	}
 }
 
@@ -459,11 +549,12 @@ func TestTicketAttachmentDownloadCore_ReturnsStructuredData(t *testing.T) {
 	defer srv.Close()
 
 	sum := sha256.Sum256(content)
-	dest := filepath.Join(t.TempDir(), "saved.txt")
+	t.Chdir(t.TempDir())
+	wd, _ := os.Getwd()
 
 	s := newTestServer(t, srv, "acme")
 	result, err := s.ticketAttachmentDownloadCore(context.Background(), &ticketDownloadInput{
-		Code: "Ab12Cd34", UUID: "22222222-2222-2222-2222-222222222222", Path: dest,
+		Code: "Ab12Cd34", UUID: "22222222-2222-2222-2222-222222222222",
 	})
 	if err != nil {
 		t.Fatalf("core: %v", err)
@@ -483,8 +574,8 @@ func TestTicketAttachmentDownloadCore_ReturnsStructuredData(t *testing.T) {
 	if !resp.Success {
 		t.Fatalf("expected success, got %s", resp.Message)
 	}
-	if resp.Data.Path != dest {
-		t.Errorf("path = %q, want %q", resp.Data.Path, dest)
+	if filepath.Dir(resp.Data.Path) != wd || !strings.HasPrefix(filepath.Base(resp.Data.Path), "netdefense-Ab12Cd34-") {
+		t.Errorf("path = %q, want a new name in %q", resp.Data.Path, wd)
 	}
 	if resp.Data.Filename != "capture.txt" {
 		t.Errorf("filename = %q", resp.Data.Filename)
@@ -496,37 +587,8 @@ func TestTicketAttachmentDownloadCore_ReturnsStructuredData(t *testing.T) {
 		t.Errorf("sha256 = %q, want the verified digest", resp.Data.SHA256)
 	}
 	// The path must not be the only place the caller can find these.
-	if strings.Contains(resp.Message, dest) {
+	if strings.Contains(resp.Message, resp.Data.Path) {
 		t.Errorf("the message should stay short, got %q", resp.Message)
-	}
-}
-
-// TestTicketDownloadCore_OverwriteRefusalNamesNoFlag guards the shared
-// message: an MCP caller has an overwrite parameter, not a command-line
-// flag, and being told to pass one is unactionable.
-func TestTicketDownloadCore_OverwriteRefusalNamesNoFlag(t *testing.T) {
-	srv := ticketDownloadTestServer(t, []byte("captured bytes"))
-	defer srv.Close()
-
-	dest := filepath.Join(t.TempDir(), "saved.txt")
-	if err := os.WriteFile(dest, []byte("existing"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	s := newTestServer(t, srv, "acme")
-	result, _ := s.ticketAttachmentDownloadCore(context.Background(), &ticketDownloadInput{
-		Code: "Ab12Cd34", UUID: "22222222-2222-2222-2222-222222222222", Path: dest,
-	})
-	var resp ToolResponse
-	decodeToolResult(t, result, &resp)
-	if resp.Success {
-		t.Fatal("expected the download to refuse to overwrite")
-	}
-	if strings.Contains(resp.Error.Message, "--overwrite") {
-		t.Errorf("an MCP caller has no flags: %q", resp.Error.Message)
-	}
-	if !strings.Contains(resp.Error.Message, "set overwrite") {
-		t.Errorf("the message should name the parameter: %q", resp.Error.Message)
 	}
 }
 

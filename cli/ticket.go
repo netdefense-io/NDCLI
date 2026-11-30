@@ -143,16 +143,24 @@ var ticketAttachmentDeleteCmd = &cobra.Command{
 	RunE:  runTicketAttachmentDelete,
 }
 
+// attachmentDownloadLong is the help of both `support` and `respond`
+// attachment download.
+const attachmentDownloadLong = `Download an attachment from a ticket.
+
+The file is saved in the working directory, or in the --dest directory, under a
+new name: netdefense-<code>-<random>, keeping the original extension only for
+plain data and document types. The attachment's own filename was chosen by
+whoever uploaded it and is never used on disk; it is printed so you can rename
+the file yourself. A --dest that names a file is used as given. The SHA-256 is
+verified against the ticket metadata before the file appears, and an existing
+file is never replaced without --overwrite.`
+
 var ticketDownloadCmd = &cobra.Command{
 	Use:   "download <code> <attachment-uuid>",
 	Short: "Download a ticket attachment",
-	Long: `Download an attachment from a ticket.
-
-The file is written to --dest (or the attachment's filename in the working
-directory), and its SHA-256 is verified against the ticket metadata before it
-appears. An existing file is never replaced without --overwrite.`,
-	Args: cobra.ExactArgs(2),
-	RunE: runTicketDownload,
+	Long:  attachmentDownloadLong,
+	Args:  cobra.ExactArgs(2),
+	RunE:  runTicketDownload,
 }
 
 func init() {
@@ -211,8 +219,8 @@ func init() {
 		_ = c.RegisterFlagCompletionFunc("device", completeDeviceUUIDs)
 	}
 
-	ticketDownloadCmd.Flags().String("dest", "", "Destination file or directory (default: the attachment's filename here)")
-	ticketDownloadCmd.Flags().Bool("overwrite", false, "Replace an existing file at the destination")
+	ticketDownloadCmd.Flags().String("dest", "", "Destination file, or a directory to save into under a new name (default: the working directory)")
+	ticketDownloadCmd.Flags().Bool("overwrite", false, "Replace an existing file when --dest names a file")
 }
 
 // addTicketListFlags installs the filters shared by `support list` and

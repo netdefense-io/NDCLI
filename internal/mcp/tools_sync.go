@@ -29,7 +29,7 @@ type syncApplyInput struct {
 // registerSyncTools registers all sync-related tools.
 func (s *Server) registerSyncTools() {
 	// ndcli.sync.status
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.sync.status",
 		Description: "Show synchronization status for devices matching the filter. device and template are regex patterns; organization and ou are exact names. Organization defaults to the configured org. " +
 			"A device whose sync payload the server cannot build carries error (why) and code (UNDEFINED_VARIABLES, VARIABLE_CONFLICT, …); both are null otherwise.",
@@ -46,7 +46,7 @@ func (s *Server) registerSyncTools() {
 	}, s.handleSyncStatus)
 
 	// ndcli.sync.apply
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.sync.apply",
 		Description: "Trigger configuration sync for every device matching the filter. device and template are regex patterns; organization and ou are exact names, and organization defaults to the configured org. Requires confirm=true for immediate apply. Pass schedule to register a recurring sync spec instead. A sync that every matched device refused is a failed call, with each device's reason in data.errors.",
 		InputSchema: map[string]interface{}{

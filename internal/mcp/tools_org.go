@@ -54,9 +54,12 @@ const connectTransportMeaning = "The transports are relay-legacy (the websocket 
 
 // unverifiedReposDescription is what ndcli.org.set_unverified_repos does, who
 // may call it, and what follows each way.
-const unverifiedReposDescription = "Allow or forbid the organization's software policies to declare package repositories " +
-	"with signature type none or a non-https URL (allow_unverified_repos). Allowing it lets a policy install anything " +
-	"on every device it reaches; forbidding it makes devices stop installing from such repositories at their next sync. " +
+const unverifiedReposDescription = "Allow or forbid the organization's software policies to use unverified software sources " +
+	"(allow_unverified_repos): package repositories with signature type none or a non-https URL, and every external package, " +
+	"which pkg add installs with no signature check whatever its URL. Allowing it lets a policy install anything " +
+	"on every device it reaches; forbidding it makes devices stop using such sources at their next sync. " +
+	"It is not the only control: a repository or external package reaches devices only once a superuser has added it or saved the policy that holds it, " +
+	"and a firewall can refuse every custom source locally (the Refuse Custom Software Sources setting of its NetDefense agent). " +
 	"Only a superuser of the organization may change it, from an interactive login: a personal access token is refused. " +
 	"Returns a preview unless confirm=true. ndcli.org.describe shows the current value."
 
@@ -106,7 +109,7 @@ type orgAccountRoleInput struct {
 
 // registerOrgTools registers every organization-level tool.
 func (s *Server) registerOrgTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.list",
 		Description: "List organizations the caller can access, with optional filters.",
 		InputSchema: map[string]interface{}{
@@ -122,10 +125,11 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.org.describe",
-		Description: "Get full details for a single organization, including device/member counts and the agent token. " +
-			"allow_unverified_repos says whether its software policies may declare unsigned or non-https repositories " +
+		Description: "Get full details for a single organization, including device/member counts. " +
+			"It does not return the agent token: a token registers devices, so the user reads it with `ndcli org describe`. " +
+			"allow_unverified_repos says whether its software policies may use unsigned or non-https repositories and external packages " +
 			"(ndcli.org.set_unverified_repos); null when it could not be read.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
@@ -136,7 +140,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgDescribe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.create",
 		Description: "Create a new organization. Returns the agent token in the response — surface it to the user once and do not log it.",
 		InputSchema: map[string]interface{}{
@@ -150,7 +154,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.delete",
 		Description: "Permanently delete an organization. Requires confirm=true. Cannot be undone.",
 		InputSchema: map[string]interface{}{
@@ -163,7 +167,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgDelete)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.org.quota",
 		Description: "Show the plan limits and current usage for an organization, and which plan features it has: " +
 			"backup_enabled, remoteadmin_enabled and firmware_tracks_enabled. Check firmware_tracks_enabled before using the " +
@@ -179,7 +183,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgQuota)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.set_default_ou",
 		Description: "Set the OU new devices land in by default for an organization.",
 		InputSchema: map[string]interface{}{
@@ -192,7 +196,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgSetDefaultOU)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.org.connect_transport",
 		Description: "Read which transport the organization's remote sessions (ndcli device connect, the console tools) run on. " + connectTransportMeaning +
 			"Returns connect_transport, connect_relay (the relay direct-peer sessions meet on, null when none is chosen), relays (the relays the server offers) " +
@@ -203,7 +207,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgConnectTransport)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.org.set_connect_transport",
 		Description: "Set which transport the organization's remote sessions run on. " + connectTransportMeaning +
 			"direct-peer needs a relay: relay is an id from ndcli.org.connect_transport, and without it the relay already chosen is kept. " +
@@ -222,21 +226,21 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgSetConnectTransport)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.set_unverified_repos",
 		Description: unverifiedReposDescription,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"organization": organizationProperty(),
-				"allow":        boolProperty("true to allow unsigned or non-https repositories, false to forbid them"),
+				"allow":        boolProperty("true to allow unsigned or non-https repositories and external packages, false to forbid them"),
 				"confirm":      confirmProperty(),
 			},
 			"required": []string{"allow"},
 		},
 	}, s.handleOrgSetUnverifiedRepos)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.invite_send",
 		Description: "Invite a user to join the organization at a given role.",
 		InputSchema: map[string]interface{}{
@@ -250,7 +254,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgInviteSend)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.invite_list",
 		Description: "List the caller's pending invitations (received and, for superusers, sent).",
 		InputSchema: map[string]interface{}{
@@ -259,7 +263,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgInviteList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.invite_accept",
 		Description: "Accept a pending invitation to join an organization.",
 		InputSchema: map[string]interface{}{
@@ -271,7 +275,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgInviteAccept)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.invite_decline",
 		Description: "Decline a pending invitation. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -284,7 +288,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgInviteDecline)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.invite_revoke",
 		Description: "Revoke a pending invitation previously sent to an email. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -298,7 +302,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgInviteRevoke)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.account_list",
 		Description: "List user accounts in an organization.",
 		InputSchema: map[string]interface{}{
@@ -309,7 +313,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgAccountList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.account_disable",
 		Description: "Disable an account, optionally removing it permanently. remove=true cannot be re-enabled. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -324,7 +328,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgAccountDisable)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.account_enable",
 		Description: "Re-enable a previously disabled account.",
 		InputSchema: map[string]interface{}{
@@ -337,7 +341,7 @@ func (s *Server) registerOrgTools() {
 		},
 	}, s.handleOrgAccountEnable)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.account_set_role",
 		Description: "Change a user's role within the organization.",
 		InputSchema: map[string]interface{}{
@@ -428,10 +432,10 @@ func (s *Server) handleOrgSetUnverifiedRepos(ctx context.Context, req *mcp.CallT
 	}
 	allow := *input.Allow
 	verb, action := "forbid", "forbidden"
-	note := "Devices then stop installing from unsigned or non-https repositories at their next sync."
+	note := "Devices then stop installing from unsigned or non-https repositories and external packages at their next sync."
 	if allow {
 		verb, action = "allow", "allowed"
-		note = "Its software policies may then install from unsigned or non-https repositories on every device they reach."
+		note = "Its software policies may then install from unsigned or non-https repositories and external packages on every device they reach."
 	}
 	if !input.Confirm {
 		return s.previewResultWithNote(verb+" unverified repositories in", org, note,
@@ -825,7 +829,6 @@ func orgFull(o *models.Organization) map[string]interface{} {
 	full["member_counts_by_role"] = o.MemberCountsByRole
 	full["member_counts_by_status"] = o.MemberCountsByStatus
 	full["owners"] = o.Owners
-	full["token"] = o.Token
 	return full
 }
 

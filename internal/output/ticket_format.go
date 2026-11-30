@@ -264,7 +264,8 @@ func (f *TableFormatter) FormatTicketDownload(result *models.TicketDownloadResul
 		return nil
 	}
 	ColorSuccess.Fprintf(f.Writer, "✓ ")
-	fmt.Fprintf(f.Writer, "Downloaded %s (%s) to %s\n", result.Filename, ticketAttachmentSize(result.Size), result.Path)
+	fmt.Fprintf(f.Writer, "Downloaded attachment (%s) to %s\n", ticketAttachmentSize(result.Size), result.Path)
+	fmt.Fprintf(f.Writer, "  Original name: %s\n", originalName(result.Filename))
 	ColorDim.Fprintf(f.Writer, "  SHA-256 verified: %s\n", result.SHA256)
 	return nil
 }
@@ -356,6 +357,7 @@ func (f *SimpleFormatter) FormatTicketDownload(result *models.TicketDownloadResu
 		return nil
 	}
 	fmt.Fprintf(f.Writer, "%s (%s, sha256 %s)\n", result.Path, ticketAttachmentSize(result.Size), result.SHA256)
+	fmt.Fprintf(f.Writer, "Original name: %s\n", originalName(result.Filename))
 	return nil
 }
 
@@ -488,7 +490,7 @@ func (f *DetailedFormatter) FormatTicketDownload(result *models.TicketDownloadRe
 	}
 	ColorSuccess.Fprintln(f.Writer, "✓ Attachment downloaded")
 	f.printLabelValue("Path", result.Path)
-	f.printLabelValue("Filename", result.Filename)
+	f.printLabelValue("Original name", originalName(result.Filename))
 	f.printLabelValue("Size", ticketAttachmentSize(result.Size))
 	f.printLabelValue("SHA-256", result.SHA256)
 	return nil
@@ -550,6 +552,12 @@ func (f *JSONFormatter) FormatTicketThread(messages []models.TicketInteraction, 
 // FormatTicketAttachment renders an attachment as JSON.
 func (f *JSONFormatter) FormatTicketAttachment(att *models.TicketAttachment) error {
 	return f.output(att)
+}
+
+// originalName tells the user the name the uploader gave, which the saved
+// file does not carry.
+func originalName(filename string) string {
+	return fmt.Sprintf("%q (chosen by the uploader; rename the file yourself if you trust it)", filename)
 }
 
 // FormatTicketDownload renders a download result as JSON.

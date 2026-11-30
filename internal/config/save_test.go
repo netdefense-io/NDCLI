@@ -294,3 +294,14 @@ func TestSavePersistsAnExplicitlySetOrganization(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPAttachmentDirsLoadFromYAML(t *testing.T) {
+	path := prepareSaveTest(t, "mcp:\n  attachment_dirs:\n    - ~/support\n    - /srv/captures\n")
+	if err := Load(path); err != nil {
+		t.Fatal(err)
+	}
+	got := Get().MCP.AttachmentDirs
+	if len(got) != 2 || got[0] != "~/support" || got[1] != "/srv/captures" {
+		t.Errorf("mcp.attachment_dirs = %v", got)
+	}
+}

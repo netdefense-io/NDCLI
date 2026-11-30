@@ -40,7 +40,7 @@ type TokenRevokeInput struct {
 
 // registerTokenTools registers personal-access-token tools.
 func (s *Server) registerTokenTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.auth.token_list",
 		Description: "List personal access tokens for the authenticated user.",
 		InputSchema: map[string]interface{}{
@@ -49,7 +49,7 @@ func (s *Server) registerTokenTools() {
 		},
 	}, s.handleTokenList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.auth.token_create",
 		Description: "Create a new personal access token. The raw token value is returned once — capture it immediately. Set confirm=true to execute; without it returns a preview. Requires interactive OAuth2 authentication — not available when netdefense-mcp is running under NDCLI_TOKEN static-PAT auth.",
 		InputSchema: map[string]interface{}{
@@ -65,7 +65,7 @@ func (s *Server) registerTokenTools() {
 		},
 	}, s.handleTokenCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.auth.token_revoke",
 		Description: "Revoke a personal access token by name. Set confirm=true to execute; without it returns a preview. Requires interactive OAuth2 authentication — not available when netdefense-mcp is running under NDCLI_TOKEN static-PAT auth.",
 		InputSchema: map[string]interface{}{

@@ -51,7 +51,7 @@ func resolveConnectTimeout(seconds int) time.Duration {
 // hold it open across multiple tool calls.
 func (s *Server) registerConsoleTools() {
 	// ndcli.device.console_open
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.device.console_open",
 		Description: "Open a persistent console session to a device. " +
 			"The session stays alive in the MCP server process until explicitly closed or idle for 30 minutes. " +
@@ -78,7 +78,7 @@ func (s *Server) registerConsoleTools() {
 	}, s.handleConsoleOpen)
 
 	// ndcli.device.console_exec
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.device.console_exec",
 		Description: "Run a shell command on an open console session. " +
 			"Commands are serialised (one at a time per session). " +
@@ -99,7 +99,7 @@ func (s *Server) registerConsoleTools() {
 	}, s.handleConsoleExec)
 
 	// ndcli.device.console_close
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.device.console_close",
 		Description: "Close an open console session and release the relay connection. Idempotent.",
 		InputSchema: map[string]interface{}{
@@ -112,7 +112,7 @@ func (s *Server) registerConsoleTools() {
 	}, s.handleConsoleClose)
 
 	// ndcli.device.console_list
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.device.console_list",
 		Description: "List all open console sessions in this MCP server process.",
 		InputSchema: map[string]interface{}{

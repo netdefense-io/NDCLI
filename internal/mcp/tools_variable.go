@@ -126,7 +126,7 @@ func resolveVariableSecretStatus(ctx context.Context, svc *service.Service, scop
 
 // registerVariableTools registers the variable tool set.
 func (s *Server) registerVariableTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.variable.list",
 		Description: "List variables at a given scope (org, ou, template, device). Non-org scopes require entity (OU/template/device name).",
 		InputSchema: map[string]interface{}{
@@ -143,7 +143,7 @@ func (s *Server) registerVariableTools() {
 		},
 	}, s.handleVariableList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.variable.describe",
 		Description: "Show a single variable's value/description/scope.",
 		InputSchema: map[string]interface{}{
@@ -158,7 +158,7 @@ func (s *Server) registerVariableTools() {
 		},
 	}, s.handleVariableDescribe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.variable.create",
 		Description: "Create a variable at a given scope. Always refuses `secret=true` — a secret's value must never travel as an MCP tool argument. Also refuses a plain create/override where the org-scope variable of that name is already secret. Create or set a secret variable with 'ndcli variable ... create/set ... --value-stdin' or the interactive prompt instead.",
 		InputSchema: map[string]interface{}{
@@ -176,7 +176,7 @@ func (s *Server) registerVariableTools() {
 		},
 	}, s.handleVariableCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.variable.set",
 		Description: "Update a variable's value and/or description. Requires confirm=true. Refuses to write a new value to a variable that is already secret — set it with 'ndcli variable ... --value-stdin' or the interactive prompt instead; a description-only update is unaffected.",
 		InputSchema: map[string]interface{}{
@@ -194,7 +194,7 @@ func (s *Server) registerVariableTools() {
 		},
 	}, s.handleVariableSet)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.variable.delete",
 		Description: "Delete a variable. Deleting an org-scope variable cascades to overrides at OU/template/device — the response includes the cascade count for situational awareness. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -210,7 +210,7 @@ func (s *Server) registerVariableTools() {
 		},
 	}, s.handleVariableDelete)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.variable.overview",
 		Description: "List every variable in an organization with all its definitions across scopes (org/ou/template/device).",
 		InputSchema: map[string]interface{}{

@@ -43,6 +43,8 @@ func promptCases() []promptCase {
 		{path: []string{"template", "delete"}, args: []string{"base"}, want: "DELETE /api/v1/organizations/acme/templates/base"},
 		{path: []string{"backup", "config", "delete"}, want: "DELETE /api/v1/organizations/acme/backup-config"},
 		{path: []string{"org", "delete"}, args: []string{"old-org"}, want: "DELETE /api/v1/organizations/old-org"},
+		{path: []string{"org", "token", "rotate"}, args: []string{"acme"}, want: "POST /api/v1/organizations/acme/token/rotate",
+			answer: `{"token":"0f8c2a4e-6b1d-4e3a-9c7f-2d5b8a1e4c60"}`},
 		{path: []string{"org", "unverified-repos"}, args: []string{"allow"}, want: "PUT /api/v1/organizations/acme/allow-unverified-repos",
 			answer: `{"organization_name":"acme","allow_unverified_repos":true}`},
 		{path: []string{"org", "unverified-repos"}, args: []string{"forbid"}, want: "PUT /api/v1/organizations/acme/allow-unverified-repos",

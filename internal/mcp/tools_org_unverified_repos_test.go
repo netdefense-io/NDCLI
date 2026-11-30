@@ -1,9 +1,13 @@
 package mcp
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // set_unverified_repos previews unless confirm=true, sends the value with it,
@@ -79,5 +83,22 @@ func TestOrgDescribeCarriesTheUnverifiedReposSetting(t *testing.T) {
 				t.Errorf("%+v: allow_unverified_repos %v (present %v), want %v", resp, got, present, tc.want)
 			}
 		})
+	}
+}
+
+// describe never returns the agent token: the tool is read-only, so a host
+// may run it unasked, and the token registers devices.
+func TestOrgDescribeOmitsTheAgentToken(t *testing.T) {
+	cs := handlerClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"name":"acme","status":"ENABLED","token":"agent-secret-1234"}`))
+	}))
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "ndcli.org.describe", Arguments: map[string]any{"name": "acme"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(res)
+	if res.IsError || strings.Contains(string(raw), "agent-secret-1234") {
+		t.Errorf("describe returned the agent token: %s", raw)
 	}
 }

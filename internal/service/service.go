@@ -34,6 +34,11 @@ type Service struct {
 	api  *api.Client
 	auth authManager
 	cfg  *config.Config
+
+	// uploadDirs confines attachment uploads when confineUploads is set
+	// (ConfineUploadsTo); netdefense-mcp sets it, the CLI does not.
+	uploadDirs     []string
+	confineUploads bool
 }
 
 // New constructs a Service from already-initialised dependencies. Callers own

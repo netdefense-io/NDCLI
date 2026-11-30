@@ -3,7 +3,10 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -135,7 +138,7 @@ func ticketThreadProperties() map[string]interface{} {
 func attachmentProperties() map[string]interface{} {
 	return map[string]interface{}{
 		"attachments":  stringArrayProperty("UUIDs of attachments already uploaded (max 10 per message)"),
-		"attach_paths": stringArrayProperty("Local file paths to upload and attach now (max 10, each at most 25 MiB). Read from the machine running this server."),
+		"attach_paths": stringArrayProperty("Local file paths to upload and attach now (max 10, each at most 25 MiB). Read from the machine running this server. " + uploadDirsNote),
 	}
 }
 
@@ -143,7 +146,7 @@ const ticketCodeDesc = "Ticket code (8 alphanumeric characters)"
 
 // registerTicketTools registers the organization-side ticket tools.
 func (s *Server) registerTicketTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.list",
 		Description: "List the organization's support tickets, with optional status/priority/category/participant/device/subject filters.",
 		InputSchema: map[string]interface{}{
@@ -156,7 +159,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.get",
 		Description: "Read one support ticket, by default together with its message thread.",
 		InputSchema: map[string]interface{}{
@@ -170,7 +173,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketGet)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.create",
 		Description: "Open a support ticket with its first message. Message text is plain text, never markup.",
 		InputSchema: map[string]interface{}{
@@ -188,7 +191,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.update",
 		Description: "Change a ticket's subject, priority, category or related devices. At least one field is required. `devices` replaces the whole list, so an empty list clears every related device — which is why this tool requires confirm=true; without it, returns a preview.",
 		InputSchema: map[string]interface{}{
@@ -206,7 +209,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketUpdate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.close",
 		Description: "Close a ticket. An optional message is recorded as a reply before the status change.",
 		InputSchema: map[string]interface{}{
@@ -220,7 +223,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketClose)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.reopen",
 		Description: "Reopen a closed ticket. An optional message is recorded as a reply before the status change.",
 		InputSchema: map[string]interface{}{
@@ -234,7 +237,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketReopen)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.messages",
 		Description: "List a ticket's messages, oldest first by default.",
 		InputSchema: map[string]interface{}{
@@ -247,7 +250,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketMessages)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.reply",
 		Description: "Post a reply visible to NetDefense Support. A reply to a closed ticket reopens it — read ticket_status from the result rather than assuming the previous status held.",
 		InputSchema: map[string]interface{}{
@@ -261,7 +264,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketReply)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.note",
 		Description: "Post an internal note visible only to this organization. Support never sees it, and it does not change the ticket status.",
 		InputSchema: map[string]interface{}{
@@ -275,7 +278,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketNote)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.participant_add",
 		Description: "Add an enabled organization member to a ticket as a participant.",
 		InputSchema: map[string]interface{}{
@@ -289,7 +292,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketParticipantAdd)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.participant_remove",
 		Description: "Remove a participant from a ticket. Requires confirm=true; without it, returns a preview. The ticket creator cannot be removed.",
 		InputSchema: map[string]interface{}{
@@ -304,9 +307,9 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketParticipantRemove)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.attachment_upload",
-		Description: "Upload a local file and return its attachment uuid. Reads the path on the machine running this server; the file must be a regular file of at most 25 MiB. The uuid is unbound until referenced in a create or reply, and is swept after 24 hours.",
+		Description: "Upload a local file and return its attachment uuid. Reads the path on the machine running this server; the file must be a regular file of at most 25 MiB. " + uploadDirsNote + " The uuid is unbound until referenced in a create or reply, and is swept after 24 hours.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -317,7 +320,7 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketAttachmentUpload)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.attachment_delete",
 		Description: "Delete an attachment that is not yet bound to a ticket. Requires confirm=true; without it, returns a preview.",
 		InputSchema: map[string]interface{}{
@@ -331,21 +334,78 @@ func (s *Server) registerTicketTools() {
 		},
 	}, s.handleTicketAttachmentDelete)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.support.attachment_download",
-		Description: "Download a ticket attachment to the machine running this server. Writes to path, or to the attachment's filename in the working directory; an existing file is never replaced unless overwrite is true. The SHA-256 is verified before the file appears.",
+		Description: downloadToolDescription,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"organization": organizationProperty(),
 				"code":         stringProperty(ticketCodeDesc),
 				"uuid":         stringProperty("Attachment uuid"),
-				"path":         stringProperty("Destination file or directory (default: the attachment's filename in the working directory)"),
-				"overwrite":    boolProperty("Replace an existing file at the destination (default false)"),
 			},
 			"required": []string{"code", "uuid"},
 		},
 	}, s.handleTicketAttachmentDownload)
+}
+
+// uploadDirsNote is in every tool description that reads a local file.
+const uploadDirsNote = "Only files inside the directories the user listed under " + service.UploadDirsKey +
+	" in ndcli's config file are read, and none while it is empty; ndcli's own configuration and credential files never are."
+
+// downloadToolDescription is shared by the org and responder download
+// tools; the responder one appends its own note.
+const downloadToolDescription = "Download a ticket attachment to the machine running this server. " +
+	"The file is saved, under a new name netdefense-<code>-<random>, in the directory the user set under " +
+	service.DownloadDirKey + " in ndcli's config file, or in the server's working directory when it is unset, " +
+	"keeping the original extension only for plain data and document types: the stored filename is chosen by " +
+	"whoever uploaded it and is never used on disk. Returns path (absolute) and filename (the uploader's name, " +
+	"to tell the user). The SHA-256 is verified before the file appears."
+
+// downloadDest is where the MCP download tools save: the directory under
+// mcp.download_dir, or the server's working directory when it is unset.
+func (s *Server) downloadDest() (string, error) {
+	if s.config == nil || s.config.MCP.DownloadDir == "" {
+		return "", nil
+	}
+	dir := service.ExpandHome(s.config.MCP.DownloadDir)
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() || !filepath.IsAbs(dir) {
+		return "", &service.Error{
+			Code: service.CodeInvalidInput,
+			Message: fmt.Sprintf("%s (%s) in ndcli's config file is not an absolute path to an existing directory; "+
+				"ask the user to correct it, or to download the attachment with ndcli", service.DownloadDirKey, s.config.MCP.DownloadDir),
+		}
+	}
+	return dir, nil
+}
+
+// downloadAdvice adds the MCP way out to a destination that cannot be
+// written, keeping the error's code and chain.
+func downloadAdvice(err error) error {
+	var svcErr *service.Error
+	if errors.As(err, &svcErr) && svcErr.Code == service.CodeDestinationUnwritable {
+		return &service.Error{
+			Code: svcErr.Code,
+			Message: svcErr.Message + fmt.Sprintf("; ask the user to set %s in ndcli's config file to a writable directory, "+
+				"or to download the attachment with ndcli", service.DownloadDirKey),
+			Err: err,
+		}
+	}
+	return err
+}
+
+// refuseDownloadDestination refuses a chosen destination or an overwrite.
+// The model picks both, and a model can be steered by ticket content, so a
+// download is only ever a new file in the directory the user configured.
+func refuseDownloadDestination(path string, overwrite bool) error {
+	if path == "" && !overwrite {
+		return nil
+	}
+	return &service.Error{
+		Code: service.CodeInvalidInput,
+		Message: "path and overwrite are not accepted: the attachment is saved under a new name in the " +
+			"server's download directory (" + service.DownloadDirKey + ", or the working directory). To place it elsewhere, ask the user to move it, or to download it with ndcli and a destination of their choosing.",
+	}
 }
 
 // --- handlers ---
@@ -841,6 +901,9 @@ func (s *Server) handleTicketAttachmentDownload(ctx context.Context, req *mcp.Ca
 }
 
 func (s *Server) ticketAttachmentDownloadCore(_ context.Context, input *ticketDownloadInput) (*mcp.CallToolResult, error) {
+	if err := refuseDownloadDestination(input.Path, input.Overwrite); err != nil {
+		return s.errorResult(err)
+	}
 	org, err := s.svc.ResolveOrg(input.Organization)
 	if err != nil {
 		return s.errorResult(err)
@@ -848,9 +911,13 @@ func (s *Server) ticketAttachmentDownloadCore(_ context.Context, input *ticketDo
 	rawCtx, cancel := contextForRawTransfer()
 	defer cancel()
 
-	result, err := s.svc.TicketAttachmentDownload(rawCtx, org, input.Code, input.UUID, input.Path, input.Overwrite)
+	dest, err := s.downloadDest()
 	if err != nil {
 		return s.errorResult(err)
+	}
+	result, err := s.svc.TicketAttachmentDownload(rawCtx, org, input.Code, input.UUID, dest, false)
+	if err != nil {
+		return s.errorResult(downloadAdvice(err))
 	}
 	// Flat, named fields rather than a sentence: the caller needs the path
 	// it can now read and the sha256 this client already verified, and

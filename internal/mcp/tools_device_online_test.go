@@ -112,7 +112,7 @@ func TestOrgDevicesResourceReturnsOnline(t *testing.T) {
 	var body struct {
 		Devices []map[string]json.RawMessage `json:"devices"`
 	}
-	if err := json.Unmarshal([]byte(res.Contents[0].Text), &body); err != nil || len(body.Devices) != 2 {
+	if err := json.Unmarshal([]byte(orgResourceJSON(t, res)), &body); err != nil || len(body.Devices) != 2 {
 		t.Fatalf("resource %s: %v", res.Contents[0].Text, err)
 	}
 	for i, want := range []string{"true", "null"} {

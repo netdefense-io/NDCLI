@@ -33,14 +33,14 @@ func (s *Server) registerResources() {
 		URITemplate: "ndcli://org/{name}",
 		Name:        "Organization Details",
 		Description: "Get details for a specific organization",
-		MIMEType:    "application/json",
+		MIMEType:    "text/plain",
 	}, s.handleOrgResource)
 
 	s.mcpServer.AddResourceTemplate(&mcp.ResourceTemplate{
 		URITemplate: "ndcli://org/{name}/devices",
 		Name:        "Organization Devices",
 		Description: "List devices in a specific organization. " + deviceOnlineDescription,
-		MIMEType:    "application/json",
+		MIMEType:    "text/plain",
 	}, s.handleOrgDevicesResource)
 }
 
@@ -153,15 +153,7 @@ func (s *Server) handleOrgResource(ctx context.Context, req *mcp.ReadResourceReq
 		return nil, err
 	}
 
-	return &mcp.ReadResourceResult{
-		Contents: []*mcp.ResourceContents{
-			{
-				URI:      req.Params.URI,
-				MIMEType: "application/json",
-				Text:     jsonContent,
-			},
-		},
-	}, nil
+	return orgResourceResult(req.Params.URI, jsonContent), nil
 }
 
 func (s *Server) handleOrgDevicesResource(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
@@ -208,15 +200,7 @@ func (s *Server) handleOrgDevicesResource(ctx context.Context, req *mcp.ReadReso
 		return nil, err
 	}
 
-	return &mcp.ReadResourceResult{
-		Contents: []*mcp.ResourceContents{
-			{
-				URI:      req.Params.URI,
-				MIMEType: "application/json",
-				Text:     jsonContent,
-			},
-		},
-	}, nil
+	return orgResourceResult(req.Params.URI, jsonContent), nil
 }
 
 // extractOrgFromURI extracts the organization name from a resource URI
@@ -236,4 +220,20 @@ func extractOrgFromURI(uri string) string {
 		return parts[0]
 	}
 	return ""
+}
+
+// orgResourceResult carries an organization's data the way a tool result
+// does: its names were written by members and devices, so the JSON goes
+// between delimiter lines, after a line saying what they hold.
+func orgResourceResult(uri, jsonContent string) *mcp.ReadResourceResult {
+	tag, block := untrustedBlock(jsonContent)
+	return &mcp.ReadResourceResult{
+		Contents: []*mcp.ResourceContents{
+			{
+				URI:      uri,
+				MIMEType: "text/plain",
+				Text:     untrustedNotice("below", tag) + "\n" + block,
+			},
+		},
+	}
 }

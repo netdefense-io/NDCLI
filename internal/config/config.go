@@ -22,6 +22,19 @@ type Config struct {
 	Auth         AuthConfig         `mapstructure:"auth"`
 	Update       UpdateConfig       `mapstructure:"update"`
 	Debug        DebugConfig        `mapstructure:"debug"`
+	MCP          MCPConfig          `mapstructure:"mcp"`
+}
+
+// MCPConfig holds netdefense-mcp settings. It is read from config.yaml only:
+// no environment variable sets it, and no tool changes it.
+type MCPConfig struct {
+	// AttachmentDirs are the directories netdefense-mcp may upload ticket
+	// attachments from, each covering its whole subtree. Empty means MCP
+	// uploads are off.
+	AttachmentDirs []string `mapstructure:"attachment_dirs" yaml:"attachment_dirs"`
+	// DownloadDir is the directory netdefense-mcp saves ticket attachments
+	// in. Empty means the server's working directory.
+	DownloadDir string `mapstructure:"download_dir" yaml:"download_dir"`
 }
 
 // DebugConfig holds debug/logging settings

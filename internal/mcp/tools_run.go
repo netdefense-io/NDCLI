@@ -255,7 +255,7 @@ func (s *Server) registerRunTools() {
 		"host":  stringProperty(fmt.Sprintf("IPv4 address or hostname to ping: ASCII letters, digits, dots and hyphens, not starting with a hyphen, at most %d characters (required; IPv6 is not supported yet)", service.PingHostMaxLength)),
 		"count": pingCountProperty(),
 	})
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.run.ping",
 		Description: fmt.Sprintf("Ping an IPv4 address or hostname from one or more devices. `host` is required; `count` is %d to %d. Requires confirm=true.", service.PingCountMin, service.PingCountMax),
 		InputSchema: map[string]interface{}{
@@ -266,7 +266,7 @@ func (s *Server) registerRunTools() {
 	}, s.makeRunHandler("ping", models.TaskTypePing, pingPayload))
 
 	// ndcli.run.poweroff
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.run.poweroff",
 		Description: "Power off one or more devices. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -276,7 +276,7 @@ func (s *Server) registerRunTools() {
 	}, s.makeRunHandler("poweroff", models.TaskTypeShutdown, nil))
 
 	// ndcli.run.restart
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.run.restart",
 		Description: "Restart (reboot) one or more devices. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -289,7 +289,7 @@ func (s *Server) registerRunTools() {
 	pluginInstallProps := mergeProps(targetingProps, map[string]interface{}{
 		"version": stringProperty("Semver to pin install to (empty = upgrade to latest in the device's installed channel)"),
 	})
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.run.plugin_install",
 		Description: "(Re)install the NDAgent OPNsense plugin pkg on one or more devices. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -305,7 +305,7 @@ func (s *Server) registerRunTools() {
 	}))
 
 	// ndcli.run.plugin-reload
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.run.plugin_reload",
 		Description: "Reload (restart) the NDAgent service on one or more devices. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -323,7 +323,7 @@ func (s *Server) registerRunTools() {
 			"only on an offer from that check, whatever check_first says; an older agent skips the check for a major too."),
 		"dry_run": boolProperty("Report what would be applied without making any changes (default false)."),
 	})
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.run.firmware_upgrade",
 		Description: "Upgrade OPNsense firmware on one or more devices. " +
 			"mode=minor applies a point release; mode=major upgrades the full series and always reboots, three times, sometimes four. " +

@@ -60,7 +60,7 @@ type ouTemplateLinkInput struct {
 
 // registerOUTools registers all organizational unit tools.
 func (s *Server) registerOUTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.list",
 		Description: "List organizational units in an organization with optional filters.",
 		InputSchema: map[string]interface{}{
@@ -79,7 +79,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOUList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.describe",
 		Description: "Get detailed information about an OU, including its devices and templates.",
 		InputSchema: map[string]interface{}{
@@ -92,7 +92,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOUDescribe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.create",
 		Description: "Create a new OU in the organization.",
 		InputSchema: map[string]interface{}{
@@ -106,7 +106,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOUCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.delete",
 		Description: "Delete an OU. Fails with a 409 listing blocking devices if the OU still has active devices. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -120,7 +120,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOUDelete)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.rename",
 		Description: "Rename an OU. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -135,7 +135,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOURename)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.device_list",
 		Description: "List the devices currently assigned to an OU. " + deviceOnlineDescription,
 		InputSchema: map[string]interface{}{
@@ -148,7 +148,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOUDeviceList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.add_device",
 		Description: "Attach a device to an OU.",
 		InputSchema: map[string]interface{}{
@@ -162,7 +162,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOUAddDevice)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.remove_device",
 		Description: "Detach a device from an OU. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
@@ -177,7 +177,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOURemoveDevice)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.template_list",
 		Description: "List templates assigned to an OU.",
 		InputSchema: map[string]interface{}{
@@ -190,7 +190,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOUTemplateList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.template_add",
 		Description: "Attach a template to an OU.",
 		InputSchema: map[string]interface{}{
@@ -204,7 +204,7 @@ func (s *Server) registerOUTools() {
 		},
 	}, s.handleOUTemplateAdd)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.template_remove",
 		Description: "Detach a template from an OU. Requires confirm=true.",
 		InputSchema: map[string]interface{}{

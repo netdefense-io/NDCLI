@@ -34,7 +34,7 @@ const deviceHealthRetained = "Without retained, snapshot is absent once the devi
 	"online never comes from retained data. A server that predates retained telemetry is SERVER_TOO_OLD."
 
 func (s *Server) registerDeviceHealthTool() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.device.health",
 		Description: "Per-device drill-down with the full agent telemetry snapshot — uptime, load, mem/swap, disks per mountpoint, service running state, pending OS/plugin updates, certificate expiries. No history; this is the instant snapshot. " +
 			"The device carries `online`: " + deviceOnlineMeaning + " " + deviceHealthOPNsense + " " + deviceHealthRetained,

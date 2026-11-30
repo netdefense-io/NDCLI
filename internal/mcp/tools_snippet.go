@@ -88,7 +88,7 @@ const suOnlyTypesNote = " AUTH_SERVER, AUTH_ORDER, TRUST_CA and TRUST_CERT snipp
 
 // registerSnippetTools registers every snippet tool.
 func (s *Server) registerSnippetTools() {
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.snippet.list",
 		Description: "List snippets in an organization with optional filters.",
 		InputSchema: map[string]interface{}{
@@ -108,7 +108,7 @@ func (s *Server) registerSnippetTools() {
 		},
 	}, s.handleSnippetList)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.snippet.describe",
 		Description: "Get a snippet's metadata and content.",
 		InputSchema: map[string]interface{}{
@@ -121,7 +121,7 @@ func (s *Server) registerSnippetTools() {
 		},
 	}, s.handleSnippetDescribe)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.snippet.example",
 		Description: "Read-only. List a snippet type's examples (id, name, subtype), or with id return that example's content and what it requires. Use it before ndcli.snippet.create.",
 		InputSchema: map[string]interface{}{
@@ -134,7 +134,7 @@ func (s *Server) registerSnippetTools() {
 		},
 	}, s.handleSnippetExample)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.snippet.create",
 		Description: "Create a new snippet. Call ndcli.snippet.example first for the JSON shape. Content must be supplied inline. " + models.SnippetUUIDGuidance + " " + models.SnippetFieldContract +
 			" CROWDSEC_SETTINGS prerequisites: " + models.CrowdsecPrerequisites + ". " + models.SingletonPriorityRule + suOnlyTypesNote,
@@ -151,7 +151,7 @@ func (s *Server) registerSnippetTools() {
 		},
 	}, s.handleSnippetCreate)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.snippet.update_content",
 		Description: "Replace a snippet's content. Requires confirm=true. " + models.SnippetUUIDGuidance + " " + models.SnippetFieldContract + suOnlyTypesNote,
 		InputSchema: map[string]interface{}{
@@ -166,7 +166,7 @@ func (s *Server) registerSnippetTools() {
 		},
 	}, s.handleSnippetUpdateContent)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.snippet.rename",
 		Description: "Rename a snippet. Requires confirm=true." + suOnlyTypesNote,
 		InputSchema: map[string]interface{}{
@@ -181,7 +181,7 @@ func (s *Server) registerSnippetTools() {
 		},
 	}, s.handleSnippetRename)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.snippet.set_priority",
 		Description: "Update a snippet's priority (1-60000). " + models.SingletonPriorityRule + " Requires confirm=true." + suOnlyTypesNote,
 		InputSchema: map[string]interface{}{
@@ -196,7 +196,7 @@ func (s *Server) registerSnippetTools() {
 		},
 	}, s.handleSnippetSetPriority)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name:        "ndcli.snippet.delete",
 		Description: "Delete a snippet. Requires confirm=true." + suOnlyTypesNote,
 		InputSchema: map[string]interface{}{
@@ -210,7 +210,7 @@ func (s *Server) registerSnippetTools() {
 		},
 	}, s.handleSnippetDelete)
 
-	s.mcpServer.AddTool(&mcp.Tool{
+	s.addTool(&mcp.Tool{
 		Name: "ndcli.snippet.pull",
 		Description: "Ask a device to pull a config object back to the platform as a snippet. Returns the task code; poll ndcli.task.describe to retrieve the result. " +
 			models.SnippetPullUUIDNote + " A pull stores nothing without auto_create or overwrite; its content comes back in ndcli.task.describe. Requires confirm=true.",
