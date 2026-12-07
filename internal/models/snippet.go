@@ -41,6 +41,7 @@ var SnippetCreatableTypes = []string{
 	"AUTH_SERVER", "AUTH_ORDER",
 	"TRUST_CA", "TRUST_CERT",
 	"CROWDSEC_SETTINGS",
+	"CRON",
 }
 
 // SnippetPullableTypes are the snippet types offered by `snippet pull
@@ -68,6 +69,7 @@ var SnippetPullableTypes = []string{
 	"UNBOUND_HOST_OVERRIDE", "UNBOUND_DOMAIN_FORWARD", "UNBOUND_HOST_ALIAS", "UNBOUND_ACL",
 	"ZABBIX_SETTINGS", "ZABBIX_USERPARAMETER", "ZABBIX_ALIAS",
 	"CROWDSEC_SETTINGS",
+	"CRON",
 }
 
 // SnippetTypesHelp renders a type list for flag help and error text: a
@@ -135,6 +137,18 @@ const TrustPrerequisites = "ndagent 1.21.0 or later, OPNsense 26.1.11 or later, 
 // the snippet is skipped; an older agent fails its build with
 // SNIPPET_AGENT_TOO_OLD.
 const CrowdsecPrerequisites = "ndagent 1.29.0 or later, the os-crowdsec plugin installed on the device"
+
+// CronPrerequisites is the exact minimum-version line every CRON-facing
+// surface states. An older agent fails its device's sync with SNIPPET_AGENT_TOO_OLD;
+// the agent enforces the OPNsense floor per job.
+const CronPrerequisites = "ndagent 1.34.0 or later, OPNsense 26.1.8 or later"
+
+// CronNotASchedule keeps a CRON snippet apart from NetDefense's own
+// schedules on every surface that documents the type.
+const CronNotASchedule = "CRON is an OPNsense Cron Job (System > Settings > Cron): the firewall runs the OPNsense action on its own clock. It is not a NetDefense schedule (ndcli schedule), which runs NetDefense tasks."
+
+// CronPullNote is what snippet pull says about a CRON job it copies.
+const CronPullNote = "A pulled CRON job is not adopted: attaching the snippet to the same device adds a second job beside it."
 
 // SingletonPriorityRule is the one-line rule for snippet types of which a
 // device uses only one (ZABBIX_SETTINGS, CROWDSEC_SETTINGS).

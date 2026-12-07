@@ -229,14 +229,16 @@ func TestSnippetCreateLong_DocumentsTRUSTTypes(t *testing.T) {
 	}
 }
 
-// TestSnippetCreateLong_TRUSTContentShapesMatchTheirKeys parses the two
+// TestSnippetCreateLong_ContentShapesMatchTheirKeys parses the
 // content-shape lines in the help as JSON and checks their key sets, so
 // the help can never show a key the server would reject as unknown, or
 // leave out a required one. uuid is never shown: the server mints it.
-func TestSnippetCreateLong_TRUSTContentShapesMatchTheirKeys(t *testing.T) {
+func TestSnippetCreateLong_ContentShapesMatchTheirKeys(t *testing.T) {
 	want := map[string][]string{
 		"TRUST_CA":   {"crt", "name"},
 		"TRUST_CERT": {"crt", "key", "name"},
+		// NDDataModels OPNSENSE_CRON_KEYS (v1.54.0).
+		"CRON": {"command", "days", "description", "enabled", "hours", "minutes", "months", "parameters", "weekdays"},
 	}
 	found := map[string]bool{}
 	for _, line := range strings.Split(snippetCreateCmd.Long, "\n") {
@@ -291,5 +293,68 @@ func TestSnippetPullLong_DocumentsCrowdsecSingleton(t *testing.T) {
 	}
 	if !strings.Contains(snippetSetPriorityCmd.Long, models.SingletonPriorityRule) {
 		t.Errorf("set-priority --help must state the singleton priority rule, got: %s", snippetSetPriorityCmd.Long)
+	}
+}
+
+func TestSnippetTypeFlags_CronCreatableAndPullable(t *testing.T) {
+	for name, help := range map[string]string{
+		"create": snippetCreateCmd.Flags().Lookup("type").Usage,
+		"list":   snippetListCmd.Flags().Lookup("type").Usage,
+		"pull":   snippetPullCmd.Flags().Lookup("type").Usage,
+	} {
+		if !strings.Contains(help, "CRON") {
+			t.Errorf("%s --type help does not mention CRON, got: %s", name, help)
+		}
+	}
+}
+
+func TestSnippetCreateLong_DocumentsCron(t *testing.T) {
+	flat := strings.Join(strings.Fields(snippetCreateCmd.Long), " ")
+	for _, want := range []string{
+		models.CronNotASchedule,
+		"Prerequisites: " + models.CronPrerequisites,
+		"one argument each",
+		"left out, the job is off",
+		"may appear in every field except command",
+		"NetDefense does not check it",
+		"SNIPPET_CRON_CONTENT_INVALID",
+		"An older agent fails its device's sync with SNIPPET_AGENT_TOO_OLD",
+		"creating, updating, renaming, re-prioritizing or deleting a CRON snippet needs org:su from an interactive login",
+		"Attaching or detaching one, or its template, needs only org:rw",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("create --help lacks %q", want)
+		}
+	}
+}
+
+// TestSnippetCreateLong_CronSectionKeepsItApartFromSchedules: the CRON help
+// names NetDefense schedules once, in models.CronNotASchedule, and never
+// describes the job itself with their words. The section runs from
+// "CRON content:" to its prerequisites line.
+func TestSnippetCreateLong_CronSectionKeepsItApartFromSchedules(t *testing.T) {
+	_, section, ok := strings.Cut(snippetCreateCmd.Long, "CRON content:")
+	if !ok {
+		t.Fatal("create --help has no CRON section")
+	}
+	if i := strings.Index(section, "Prerequisites: "+models.CronPrerequisites); i >= 0 {
+		section = section[:i]
+	} else {
+		t.Fatal("CRON section of create --help has no prerequisites line")
+	}
+	section = strings.ToLower(strings.Replace(section, models.CronNotASchedule, "", 1))
+	for _, banned := range []string{"schedule", "cadence"} {
+		if strings.Contains(section, banned) {
+			t.Errorf("CRON section of create --help uses %q outside the disambiguating sentence:\n%s", banned, section)
+		}
+	}
+}
+
+func TestSnippetPullLong_DocumentsCronMatch(t *testing.T) {
+	flat := strings.Join(strings.Fields(snippetPullCmd.Long), " ")
+	for _, want := range []string{"- For CRON: Exact job description (case-sensitive)", "two jobs with that description fail the pull", models.CronPullNote} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("pull --help lacks %q", want)
+		}
 	}
 }

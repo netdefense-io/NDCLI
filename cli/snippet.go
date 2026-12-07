@@ -47,12 +47,13 @@ var snippetCreateCmd = &cobra.Command{
 	RunE:  runSnippetCreate,
 }
 
-// snippetCreateLong documents AUTH_SERVER, AUTH_ORDER, TRUST_CA, TRUST_CERT
-// and CROWDSEC_SETTINGS inline, since their content is free-form JSON with no
+// snippetCreateLong documents AUTH_SERVER, AUTH_ORDER, TRUST_CA, TRUST_CERT,
+// CROWDSEC_SETTINGS and CRON inline, since their content is free-form JSON with no
 // dedicated flags of its own. models.SnippetUUIDGuidance,
 // models.SnippetFieldContract, models.AuthOrderConsistencyRule,
-// models.AuthPrerequisites, models.TrustPrerequisites and
-// models.CrowdsecPrerequisites are the sentences
+// models.AuthPrerequisites, models.TrustPrerequisites,
+// models.CrowdsecPrerequisites, models.CronPrerequisites and
+// models.CronNotASchedule are the sentences
 // other surfaces (MCP tools, docs) must state identically, so they are
 // shared constants rather than literals here.
 const snippetCreateLong = `Create a new snippet.
@@ -189,7 +190,45 @@ device's value. Leave uuid out.
 - Singleton: ` + models.SingletonPriorityRule + `
 - Removing the snippet leaves the device as it is.
 
-Prerequisites: ` + models.CrowdsecPrerequisites + `.`
+Prerequisites: ` + models.CrowdsecPrerequisites + `.
+
+CRON content:
+
+` + models.CronNotASchedule + `
+
+One snippet is one job. Content is one JSON object; leave uuid out (CRON
+has none).
+
+  CRON: {"description": "Refresh URL table aliases", "enabled": true, "command": "filter refresh_aliases", "parameters": [], "minutes": "30", "hours": "3", "days": "*", "months": "*", "weekdays": "*"}
+
+- description and command are required. description is 1 to 255 bytes
+  (UTF-8), one line. The device's copy also carries a
+  [nd-template:<template>] tag for each template that delivers it, and
+  the tags count against the device's own 255: a description the device
+  refuses once tagged fails that job at sync.
+- command is an OPNsense configd action name, such as
+  "filter refresh_aliases". NetDefense does not check it: a command the
+  device refuses fails that job at sync.
+- parameters is a list of strings, one argument each, for example
+  ["zroot"] for "zfs scrub".
+- enabled is a JSON boolean; left out, the job is off.
+- minutes, hours, days, months and weekdays take OPNsense's own values; a
+  field left out takes OPNsense's default (minutes and hours 0, the rest
+  *), so a job with none of them runs daily at 00:00.
+- ${VAR_NAME} may appear in every field except command. The content is
+  checked again once its variables are resolved: content that fails then
+  fails the device's sync with SNIPPET_CRON_CONTENT_INVALID.
+- Several CRON snippets on one device are several jobs. Removing a
+  snippet, or the device leaving its OU, deletes its job at the next sync;
+  removing the device from NetDefense leaves its jobs on the firewall.
+
+Superuser only: creating, updating, renaming, re-prioritizing or deleting a
+CRON snippet needs org:su from an interactive login (ndcli auth login). A
+token is not enough: personal access tokens are capped at org:rw. Attaching
+or detaching one, or its template, needs only org:rw.
+
+Prerequisites: ` + models.CronPrerequisites + `. An older agent fails its
+device's sync with SNIPPET_AGENT_TOO_OLD.`
 
 var snippetDescribeCmd = &cobra.Command{
 	Use:               "describe <name>",
@@ -277,6 +316,9 @@ Matching behavior:
   settings (enroll_key included, in clear: replace it with a ${VAR} reference)
 - For ZABBIX_USERPARAMETER: Exact UserParameter key (e.g., nd-cpu-temp)
 - For ZABBIX_ALIAS: Exact item-alias key (e.g., nd-uname)
+- For CRON: Exact job description (case-sensitive), without the
+  [nd-template:...] tags NetDefense adds; two jobs with that description
+  fail the pull. ` + models.CronPullNote + `
 
 By default, the command returns immediately with the task ID.
 Use --wait (-w) to wait for the task to complete and display the result.

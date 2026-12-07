@@ -131,3 +131,21 @@ func TestSnippetTypes_CrowdsecSettingsCreatableAndPullable(t *testing.T) {
 		}
 	}
 }
+
+func TestSnippetTypes_CronCreatableAndPullable(t *testing.T) {
+	for name, list := range map[string][]string{"creatable": SnippetCreatableTypes, "pullable": SnippetPullableTypes} {
+		if !slices.Contains(list, "CRON") {
+			t.Errorf("CRON missing from the %s list: %v", name, list)
+		}
+	}
+}
+
+// TestCronNotAScheduleNamesBothThings pins the sentence that keeps an
+// OPNsense Cron Job apart from NetDefense's own schedules.
+func TestCronNotAScheduleNamesBothThings(t *testing.T) {
+	for _, want := range []string{"OPNsense Cron Job", "System > Settings > Cron", "not a NetDefense schedule (ndcli schedule)"} {
+		if !strings.Contains(CronNotASchedule, want) {
+			t.Errorf("CronNotASchedule lacks %q: %s", want, CronNotASchedule)
+		}
+	}
+}

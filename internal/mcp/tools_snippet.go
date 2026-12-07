@@ -79,12 +79,12 @@ type snippetPullInput struct {
 
 // suOnlyTypesNote is appended to every snippet tool description whose
 // operation can escalate to org:su for a stored AUTH_SERVER, AUTH_ORDER,
-// TRUST_CA or TRUST_CERT snippet (create, update_content, rename,
+// TRUST_CA, TRUST_CERT or CRON snippet (create, update_content, rename,
 // set_priority, delete): these types are elevated by construction —
 // NDManager requires org:su for them regardless of the caller's usual
 // clearance for other snippet types. Personal access tokens are capped at
 // org:rw, so a server started with NDCLI_TOKEN can never make these calls.
-const suOnlyTypesNote = " AUTH_SERVER, AUTH_ORDER, TRUST_CA and TRUST_CERT snippets always require org:su from an interactive login, regardless of the caller's usual clearance for other snippet types; a personal access token is capped at org:rw and is refused."
+const suOnlyTypesNote = " AUTH_SERVER, AUTH_ORDER, TRUST_CA, TRUST_CERT and CRON snippets always require org:su from an interactive login, regardless of the caller's usual clearance for other snippet types; a personal access token is capped at org:rw and is refused."
 
 // registerSnippetTools registers every snippet tool.
 func (s *Server) registerSnippetTools() {
@@ -137,7 +137,8 @@ func (s *Server) registerSnippetTools() {
 	s.addTool(&mcp.Tool{
 		Name: "ndcli.snippet.create",
 		Description: "Create a new snippet. Call ndcli.snippet.example first for the JSON shape. Content must be supplied inline. " + models.SnippetUUIDGuidance + " " + models.SnippetFieldContract +
-			" CROWDSEC_SETTINGS prerequisites: " + models.CrowdsecPrerequisites + ". " + models.SingletonPriorityRule + suOnlyTypesNote,
+			" CROWDSEC_SETTINGS prerequisites: " + models.CrowdsecPrerequisites + ". " + models.SingletonPriorityRule +
+			" " + models.CronNotASchedule + " CRON content has no uuid; enabled left out means the job is off; parameters is a list of strings, one argument each; ${VAR} is allowed in every field but command, and resolved content that fails validation fails the device's sync with SNIPPET_CRON_CONTENT_INVALID. CRON prerequisites: " + models.CronPrerequisites + "." + suOnlyTypesNote,
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -213,7 +214,7 @@ func (s *Server) registerSnippetTools() {
 	s.addTool(&mcp.Tool{
 		Name: "ndcli.snippet.pull",
 		Description: "Ask a device to pull a config object back to the platform as a snippet. Returns the task code; poll ndcli.task.describe to retrieve the result. " +
-			models.SnippetPullUUIDNote + " A pull stores nothing without auto_create or overwrite; its content comes back in ndcli.task.describe. Requires confirm=true.",
+			models.SnippetPullUUIDNote + " A pull stores nothing without auto_create or overwrite; its content comes back in ndcli.task.describe. " + models.CronPullNote + " Requires confirm=true.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{

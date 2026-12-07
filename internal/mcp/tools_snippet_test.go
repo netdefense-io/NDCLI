@@ -93,7 +93,7 @@ func TestSnippetToolDescriptions_StateOrgSuForAUTHTypes(t *testing.T) {
 // TRUST_CA/TRUST_CERT counterpart: all five write tools must say these
 // types need org:su from an interactive login — a server started with
 // NDCLI_TOKEN runs on a personal access token, which never carries org:su.
-func TestSnippetToolDescriptions_StateInteractiveOrgSuForTRUSTTypes(t *testing.T) {
+func TestSnippetToolDescriptions_StateInteractiveOrgSuForSuOnlyTypes(t *testing.T) {
 	cs := connectTestClient(t)
 	ctx := context.Background()
 
@@ -117,7 +117,7 @@ func TestSnippetToolDescriptions_StateInteractiveOrgSuForTRUSTTypes(t *testing.T
 			t.Errorf("tool %q is not registered", name)
 			continue
 		}
-		for _, phrase := range []string{"TRUST_CA", "TRUST_CERT", "org:su from an interactive login", "personal access token"} {
+		for _, phrase := range []string{"TRUST_CA", "TRUST_CERT and CRON snippets always require", "org:su from an interactive login", "personal access token"} {
 			if !strings.Contains(desc, phrase) {
 				t.Errorf("%s description does not mention %q, got: %s", name, phrase, desc)
 			}
@@ -352,5 +352,49 @@ func TestHandleSnippetExample_UnknownSurfacesError(t *testing.T) {
 	resp = callSnippetExample(t, `{"type":"TRUST_CERT","id":"zz"}`)
 	if resp.Success || resp.Error == nil || !strings.Contains(resp.Error.Message, "cert-a, cert-b") {
 		t.Errorf("unknown id: %+v", resp)
+	}
+}
+
+func TestSnippetCron_InEnumsAndCreateDescription(t *testing.T) {
+	for tool, prop := range map[string]string{
+		"ndcli.snippet.list":   "type",
+		"ndcli.snippet.create": "type",
+		"ndcli.snippet.pull":   "config_type",
+	} {
+		got := schemaPropertyEnum(t, registeredToolSchema(t, tool), prop)
+		if !slices.Contains(got, "CRON") {
+			t.Errorf("%s %s enum = %v, missing CRON", tool, prop, got)
+		}
+	}
+
+	descriptions := map[string]string{}
+	cs := connectTestClient(t)
+	for tool, err := range cs.Tools(context.Background(), nil) {
+		if err != nil {
+			t.Fatalf("tools/list: %v", err)
+		}
+		descriptions[tool.Name] = tool.Description
+	}
+	for tool, wants := range map[string][]string{
+		"ndcli.snippet.create": {
+			models.CronNotASchedule,
+			"CRON prerequisites: " + models.CronPrerequisites,
+			"enabled left out means the job is off",
+			"parameters is a list of strings, one argument each",
+			"allowed in every field but command",
+			"SNIPPET_CRON_CONTENT_INVALID",
+		},
+		"ndcli.snippet.pull": {models.CronPullNote},
+	} {
+		desc, ok := descriptions[tool]
+		if !ok {
+			t.Errorf("tool %q is not registered", tool)
+			continue
+		}
+		for _, want := range wants {
+			if !strings.Contains(desc, want) {
+				t.Errorf("%s description lacks %q: %s", tool, want, desc)
+			}
+		}
 	}
 }
