@@ -391,6 +391,10 @@ func runOrgDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if err := svc.OrgDelete(context.Background(), name); err != nil {
+		if blocked, ok := service.DeleteBlockers(err); ok {
+			header := fmt.Sprintf("Cannot delete organization '%s' - %d active OU(s) must be deleted first:", name, blocked.Count)
+			return refusalWithList(err, header, "", blocked.Names)
+		}
 		return err
 	}
 	return formatter.FormatActionResult(&models.ActionResult{Resource: "organization", Name: name, Action: "deleted",

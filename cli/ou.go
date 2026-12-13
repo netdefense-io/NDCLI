@@ -2,12 +2,10 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
 
-	"github.com/netdefense-io/NDCLI/internal/api"
 	"github.com/netdefense-io/NDCLI/internal/models"
 	"github.com/netdefense-io/NDCLI/internal/output"
 	"github.com/netdefense-io/NDCLI/internal/service"
@@ -200,10 +198,9 @@ func runOUDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if err := svc.OUDelete(context.Background(), org, name); err != nil {
-		var apiErr *api.APIError
-		if errors.As(err, &apiErr) && len(apiErr.BlockingResources) > 0 {
-			header := fmt.Sprintf("Cannot delete OU '%s' - %d active device(s) must be removed first:", name, len(apiErr.BlockingResources))
-			return refusalWithList(err, header, "", apiErr.BlockingResources)
+		if blocked, ok := service.DeleteBlockers(err); ok {
+			header := fmt.Sprintf("Cannot delete OU '%s' - %d active device(s) must be removed first:", name, blocked.Count)
+			return refusalWithList(err, header, "", blocked.Names)
 		}
 		return err
 	}

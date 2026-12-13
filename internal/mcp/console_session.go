@@ -35,6 +35,9 @@ type consoleSession struct {
 	// session reaches its device: 0 not known yet, 1 direct, 2 relayed.
 	transport string
 	path      atomic.Int32
+	// pathKnown, when set, is closed at the first path report.
+	pathKnown chan struct{}
+	pathOnce  sync.Once
 
 	// mu serialises Exec calls for this session.
 	mu sync.Mutex
@@ -297,6 +300,28 @@ func (c *consoleSession) setPath(direct bool) {
 		c.path.Store(1)
 	} else {
 		c.path.Store(2)
+	}
+	if c.pathKnown != nil {
+		c.pathOnce.Do(func() { close(c.pathKnown) })
+	}
+}
+
+// consolePathWait is how long console_open waits for a direct-peer session's
+// first path report, which follows the connect closely. A variable so tests
+// can shorten it.
+var consolePathWait = 2 * time.Second
+
+// awaitPath waits, at most consolePathWait, for the first path report.
+func (c *consoleSession) awaitPath(ctx context.Context) {
+	if c.pathKnown == nil {
+		return
+	}
+	timer := time.NewTimer(consolePathWait)
+	defer timer.Stop()
+	select {
+	case <-c.pathKnown:
+	case <-timer.C:
+	case <-ctx.Done():
 	}
 }
 

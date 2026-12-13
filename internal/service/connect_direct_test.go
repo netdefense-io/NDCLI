@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -523,7 +524,7 @@ func TestAConnectGivenUpIsCancelledAndItsKeysCleared(t *testing.T) {
 	}
 	held := &pathfinder.DirectSession{ClientKey: [32]byte{1}, DeviceKey: [32]byte{2}, PresharedKey: [32]byte{3}}
 	far := time.Now().Add(time.Hour)
-	session, _, err := newTestService(t, d.srv).awaitDirect(ctx, "fw-01", &models.ConnectInfo{}, &directOpened{task: "tQSd9RCV", session: held}, far, far, func(string) {})
+	session, _, err := newTestService(t, d.srv).awaitDirect(ctx, "fw-01", &models.ConnectInfo{}, &directOpened{task: "tQSd9RCV", session: held}, far, far, DirectConnectOpts{Progress: func(string) {}})
 	if session != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v, %v", session, err)
 	}
@@ -532,5 +533,117 @@ func TestAConnectGivenUpIsCancelledAndItsKeysCleared(t *testing.T) {
 	}
 	if !directWiped(held) {
 		t.Error("the keys of a session nobody will run were kept")
+	}
+}
+
+// The organization and device names are user input, and every connect route
+// carries them path-escaped.
+func TestTheConnectRoutesEscapeTheNames(t *testing.T) {
+	directFixture(t)
+	var mu sync.Mutex
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		paths = append(paths, r.Method+" "+r.URL.EscapedPath())
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/connect-info") {
+			_, _ = io.WriteString(w, directInfoBody)
+			return
+		}
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, `{"error":"refused","code":"CONNECT_SESSION_LIMIT"}`)
+	}))
+	t.Cleanup(srv.Close)
+	s := newTestService(t, srv)
+	org, device := "ac me", "fw/01?x"
+	_, _, _ = s.DirectConnect(context.Background(), org, device, DirectConnectOpts{})
+	_, _ = s.ConsoleConnect(context.Background(), org, device, time.Second)
+	base := "/api/v1/organizations/ac%20me/devices/fw%2F01%3Fx/"
+	want := []string{"GET " + base + "connect-info", "POST " + base + "connect", "POST " + base + "connect"}
+	mu.Lock()
+	defer mu.Unlock()
+	if strings.Join(paths, "\n") != strings.Join(want, "\n") {
+		t.Errorf("requests:\n%s\nwant:\n%s", strings.Join(paths, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A dot segment survives path-escaping, so such a name is refused before any
+// request.
+func TestADotSegmentIsNotAName(t *testing.T) {
+	directFixture(t)
+	d := newDirectServer(t, nil)
+	s := newTestService(t, d.srv)
+	for _, names := range [][2]string{{"acme", ".."}, {"..", "fw-01"}, {"acme", "."}} {
+		if _, _, err := s.DirectConnect(context.Background(), names[0], names[1], DirectConnectOpts{}); err == nil || !strings.Contains(err.Error(), "is not an organization or device name") {
+			t.Errorf("DirectConnect(%q, %q) = %v", names[0], names[1], err)
+		}
+		if _, err := s.ConsoleConnect(context.Background(), names[0], names[1], time.Second); err == nil || !strings.Contains(err.Error(), "is not an organization or device name") {
+			t.Errorf("ConsoleConnect(%q, %q) = %v", names[0], names[1], err)
+		}
+	}
+	if got := d.routes(); len(got) != 0 {
+		t.Errorf("requests = %v, want none", got)
+	}
+}
+
+// The status has the last word on the role. A caller that cannot use a
+// read-only session is refused it there too, the task is cancelled and the
+// keys are cleared.
+func TestAReadOnlyStatusIsRefusedWhenAsked(t *testing.T) {
+	directFixture(t)
+	d := newDirectServer(t, map[string][]answer{
+		directInfoRoute:   ok(directInfoBody),
+		directPostRoute:   {{status: http.StatusAccepted, raw: directAccepted}},
+		directStatusRoute: ok(strings.Replace(directReady, `"read_only":false`, `"read_only":true`, 1)),
+		directCancelRoute: ok(`{"outcome":"SESSION_CLOSED"}`),
+	})
+	session, _, err := directConnect(t, d, DirectConnectOpts{RefuseReadOnly: true})
+	var svcErr *Error
+	if session != nil || !errors.As(err, &svcErr) || svcErr.Code != CodeReadOnlySession {
+		t.Fatalf("got %v, %v; want %s", session, err, CodeReadOnlySession)
+	}
+	if n := d.count(directCancelRoute); n != 1 {
+		t.Errorf("%d cancels, want 1", n)
+	}
+
+	// Without RefuseReadOnly the session is handed over, read-only.
+	d = newDirectServer(t, map[string][]answer{
+		directInfoRoute:   ok(directInfoBody),
+		directPostRoute:   {{status: http.StatusAccepted, raw: directAccepted}},
+		directStatusRoute: ok(strings.Replace(directReady, `"read_only":false`, `"read_only":true`, 1)),
+	})
+	session, _, err = directConnect(t, d, DirectConnectOpts{})
+	if err != nil || session == nil || !session.ReadOnly {
+		t.Fatalf("got %+v, %v; want a read-only session", session, err)
+	}
+}
+
+// A connect given up calls BeforeCancel before it cancels the task, so the
+// caller can hand the signals back while the cancel waits.
+func TestBeforeCancelRunsBeforeTheCancel(t *testing.T) {
+	for name, post := range map[string]answer{
+		"the wait is given up":       {status: http.StatusAccepted, raw: directAccepted},
+		"the server started another": {status: http.StatusAccepted, raw: `{"task":"tQSd9RCV","status":"PENDING"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			directFixture(t)
+			d := newDirectServer(t, map[string][]answer{
+				directInfoRoute:   ok(directInfoBody),
+				directPostRoute:   {post},
+				directStatusRoute: ok(`{"status":"COMPLETED","transport":"direct-peer","session":"ended"}`),
+				directCancelRoute: ok(`{"outcome":"CANCELED"}`),
+			})
+			var order []string
+			_, _, err := directConnect(t, d, DirectConnectOpts{BeforeCancel: func() {
+				order = append(order, fmt.Sprintf("hook after %d cancels", d.count(directCancelRoute)))
+			}})
+			if err == nil {
+				t.Fatal("the connect succeeded")
+			}
+			if len(order) != 1 || order[0] != "hook after 0 cancels" || d.count(directCancelRoute) != 1 {
+				t.Errorf("hook calls %v, %d cancels; want the hook once, before the one cancel", order, d.count(directCancelRoute))
+			}
+		})
 	}
 }

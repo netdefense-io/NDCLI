@@ -100,7 +100,7 @@ func (orgResource) Execute(ctx context.Context, svc *service.Service, org, id, a
 		return "set default OU of " + id + " to " + ou, nil
 	case "x":
 		if err := svc.OrgDelete(ctx, id); err != nil {
-			return "", err
+			return "", deleteRefusal(err, "active OU(s)")
 		}
 		return "deleted " + id, nil
 	}

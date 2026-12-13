@@ -12,6 +12,9 @@ import (
 // pairing wait does for a caller that resets its timeout on progress.
 func (c *Client) pairDirect(ctx context.Context, beat bool) (*companionLink, error) {
 	d := c.direct
+	// Whatever happens here, nothing in this process needs the keys after
+	// it: a session is dialed once.
+	defer d.wipeKeys()
 	timeout := d.ConnectTimeout
 	if timeout <= 0 {
 		timeout = directConnectTimeout
@@ -38,11 +41,8 @@ func (c *Client) pairDirect(ctx context.Context, beat bool) (*companionLink, err
 	}
 	err = proc.configure(cfg)
 	cfg.ClientKey, cfg.ServerKey, cfg.PresharedKey = companionKey{}, companionKey{}, companionKey{}
-	// The companion has the keys now, or never will: a session is dialed
-	// once, and nothing here needs them again.
-	clear(d.ClientKey[:])
-	clear(d.DeviceKey[:])
-	clear(d.PresharedKey[:])
+	// The companion has the keys now, or never will.
+	d.wipeKeys()
 	if err != nil {
 		proc.discard()
 		return nil, &DirectError{Failure: DirectCompanionFailed, Message: companionName + " stopped before it was given the session"}
@@ -67,6 +67,13 @@ func (c *Client) pairDirect(ctx context.Context, beat bool) (*companionLink, err
 		return nil, err
 	}
 	return newCompanionLink(proc, d.OnPath), nil
+}
+
+// wipeKeys clears the session's keys.
+func (d *DirectSession) wipeKeys() {
+	clear(d.ClientKey[:])
+	clear(d.DeviceKey[:])
+	clear(d.PresharedKey[:])
 }
 
 // DirectProtocol is the tunnel generation this build's companion runs, which

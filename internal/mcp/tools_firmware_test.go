@@ -1551,3 +1551,26 @@ func TestFirmwareToolsRefuseARevisionBesideAMajorUpgrade(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskDescribeCarriesTheSyncOmittedCounts(t *testing.T) {
+	msg := func(extra string) string {
+		m, _ := json.Marshal(`{"message":"Rules +1","results":[],"validation_errors":[]` + extra + `}`)
+		return `{"task":"abcd1234","type":"SYNC","status":"COMPLETED","device_uuid":"u","device_name":"fw-a","organization":"acme","message":` + string(m) + `}`
+	}
+	describe := func(body string) map[string]interface{} {
+		cs, _ := firmwareClient(t, http.StatusOK, body)
+		resp := callTool(t, cs, "ndcli.task.describe", `{"task":"abcd1234"}`)
+		return resp.Data.(map[string]interface{})["task"].(map[string]interface{})
+	}
+	got := describe(msg(`,"omitted_results":412,"omitted_validation_errors":0`))
+	if got["omitted_results"] != float64(412) {
+		t.Errorf("omitted_results = %v", got["omitted_results"])
+	}
+	if _, ok := got["omitted_validation_errors"]; ok {
+		t.Errorf("a zero count is present: %v", got)
+	}
+	got = describe(msg(``))
+	if _, ok := got["omitted_results"]; ok {
+		t.Errorf("absent count is present: %v", got)
+	}
+}

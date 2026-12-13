@@ -197,14 +197,9 @@ func (s *Server) handleConsoleOpen(ctx context.Context, req *mcp.CallToolRequest
 	pfConfig := pathfinder.ClientConfig{WebAdminEnabled: false, OnProgress: pathfinder.ProgressCallback(progress)}
 	var task string
 	if direct != nil {
-		// The status has the last word on the role, as on the websocket
-		// relay: it may have changed since the preflight.
-		if direct.ReadOnly {
-			_ = s.svc.CloseConnectSession(direct.Task)
-			return s.errorResult(&ToolError{Code: "READ_ONLY_SESSION", Message: pathfinder.ErrReadOnlySession.Message})
-		}
 		task = direct.Task
 		sess.transport = models.ConnectTransportDirectPeer
+		sess.pathKnown = make(chan struct{})
 		direct.Session.OnPath = sess.setPath
 		pfConfig.Direct = direct.Session
 	} else {
@@ -255,6 +250,7 @@ func (s *Server) handleConsoleOpen(ctx context.Context, req *mcp.CallToolRequest
 		return s.directConnectErrorResult(pfErr)
 	}
 
+	sess.awaitPath(ctx)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		handle.Close()
 		return s.errorResult(&service.Error{Code: service.CodeAPIError, Message: "console_open cancelled before the session was handed back: " + ctxErr.Error(), Err: ctxErr})

@@ -1,10 +1,12 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/netdefense-io/NDCLI/internal/models"
 	"github.com/netdefense-io/NDCLI/internal/pathfinder"
@@ -77,5 +79,38 @@ func TestADirectPeerFailureHasItsOwnCode(t *testing.T) {
 	result, _ = s.directConnectErrorResult(errors.New("plain"))
 	if raw, _ := json.Marshal(result); !strings.Contains(string(raw), "API_ERROR") {
 		t.Errorf("result %s", raw)
+	}
+}
+
+// console_open waits briefly for a direct-peer session's first path report,
+// so its result names the path, and returns without it when none comes.
+func TestConsoleOpenWaitsBrieflyForThePath(t *testing.T) {
+	orig := consolePathWait
+	t.Cleanup(func() { consolePathWait = orig })
+	consolePathWait = 5 * time.Second
+
+	sess := &consoleSession{transport: "direct-peer", pathKnown: make(chan struct{})}
+	time.AfterFunc(50*time.Millisecond, func() { sess.setPath(false) })
+	sess.awaitPath(t.Context())
+	if got := sess.pathValue(); got != "relayed" {
+		t.Errorf("path = %v, want relayed", got)
+	}
+	sess.setPath(true) // a later report must not close the channel again
+
+	consolePathWait = 50 * time.Millisecond
+	silent := &consoleSession{transport: "direct-peer", pathKnown: make(chan struct{})}
+	start := time.Now()
+	silent.awaitPath(t.Context())
+	if waited := time.Since(start); waited > 2*time.Second || silent.pathValue() != nil {
+		t.Errorf("waited %s, path %v; want a short wait and no path", waited, silent.pathValue())
+	}
+
+	consolePathWait = time.Hour
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	start = time.Now()
+	(&consoleSession{pathKnown: make(chan struct{})}).awaitPath(ctx)
+	if waited := time.Since(start); waited > 2*time.Second {
+		t.Errorf("waited %s on a cancelled call", waited)
 	}
 }

@@ -31,6 +31,10 @@ const (
 		`"code":"HAS_DEPENDENCIES","blocking_resources":["fw01","fw02"],"count":2}`
 	ouDeleteBlockedMessage = "Cannot delete OU 'branch' - 2 active device(s) must be removed first:\n  • fw01\n  • fw02"
 
+	orgDeleteBlockedBody = `{"error":"Cannot delete organization with active OUs. Please delete these OUs first:",` +
+		`"code":"HAS_DEPENDENCIES","blocking_resources":["branch","hq"],"count":2}`
+	orgDeleteBlockedMessage = "Cannot delete organization 'acme' - 2 active OU(s) must be deleted first:\n  • branch\n  • hq"
+
 	soleSuperuserError = "Cannot delete account - you are the only superuser for these organizations. " +
 		"Transfer ownership or delete the organization(s) first."
 	authDeleteBlockedBody = `{"error":"` + soleSuperuserError + `","code":"HAS_DEPENDENCIES",` +
@@ -83,6 +87,23 @@ func TestOUDeleteBlockedByDevicesIsAnError(t *testing.T) {
 	assertRefusal(t, err, stdout, "HAS_DEPENDENCIES", ouDeleteBlockedMessage)
 }
 
+func TestOrgDeleteBlockedByOUsIsAnError(t *testing.T) {
+	cmd := findCommand(t, "org", "delete")
+	var err error
+	stdout, _ := runStreams(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/api/v1/organizations/acme" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, orgDeleteBlockedBody)
+	}, "table", "y\n", func() error {
+		err = runOrgDelete(cmd, []string{"acme"})
+		return nil
+	})
+	assertRefusal(t, err, stdout, "HAS_DEPENDENCIES", orgDeleteBlockedMessage)
+}
+
 // TestAuthDeleteBlockedBySoleSuperuserIsAnError asserts the exit at the
 // function level. A child process cannot reach this refusal: under
 // NDCLI_TOKEN, auth delete stops earlier for want of cached user info. The
@@ -125,6 +146,8 @@ func TestRefusalsExitOne(t *testing.T) {
 			http.StatusForbidden, []string{"org", "create", "acme-new"}},
 		{"ou delete", "y\n", ouDeleteBlockedBody, "HAS_DEPENDENCIES", ouDeleteBlockedMessage,
 			http.StatusConflict, []string{"-o", "acme", "ou", "delete", "branch"}},
+		{"org delete", "y\n", orgDeleteBlockedBody, "HAS_DEPENDENCIES", orgDeleteBlockedMessage,
+			http.StatusConflict, []string{"org", "delete", "acme"}},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")

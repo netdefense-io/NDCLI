@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -49,6 +50,53 @@ type syncValidationEntry struct {
 	Message string `json:"message"`
 }
 
+// brokerOmittedNote matches the note NDBroker appends to the summary line of a
+// trimmed envelope ("[N of M rows left out to fit B bytes]", N covering both
+// results and validation errors). A rewording on the broker's side brings the
+// separate count line back.
+var brokerOmittedNote = regexp.MustCompile(`\[\d+ of \d+ rows left out to fit \d+ bytes\]`)
+
+// SyncOmitted returns how many result rows and validation errors NDBroker left
+// out of a SYNC task's stored message, both zero for any other message.
+func SyncOmitted(raw string) (results, validationErrors int) {
+	raw = strings.TrimSpace(raw)
+	if !looksLikeJSONObject(raw) {
+		return 0, 0
+	}
+	var env struct {
+		OmittedResults          int `json:"omitted_results"`
+		OmittedValidationErrors int `json:"omitted_validation_errors"`
+	}
+	if json.Unmarshal([]byte(raw), &env) != nil {
+		return 0, 0
+	}
+	return max(env.OmittedResults, 0), max(env.OmittedValidationErrors, 0)
+}
+
+// omittedLine says how many rows were left out, or "" when none were or the
+// broker's note in the summary line already says so.
+func omittedLine(raw string, env *syncMessageEnvelope) string {
+	r, v := SyncOmitted(raw)
+	if (r == 0 && v == 0) || brokerOmittedNote.MatchString(env.Message) {
+		return ""
+	}
+	var parts []string
+	if r > 0 {
+		parts = append(parts, countOf(r, "result"))
+	}
+	if v > 0 {
+		parts = append(parts, countOf(v, "validation error"))
+	}
+	return strings.Join(parts, " and ") + " not shown"
+}
+
+func countOf(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
 // FormatTaskMessage returns a human-readable rendering of a task's
 // Message field. When the message is the SYNC JSON envelope the result
 // is a summary line plus a per-change list, with validation errors
@@ -76,7 +124,8 @@ func FormatTaskMessage(raw string) string {
 	// structured fields is populated. A bare {"message": "..."} string
 	// could be anything, so don't claim the format unless it carries
 	// the sync-shaped detail we know how to render.
-	if len(env.Results) == 0 && len(env.ValidationErrors) == 0 {
+	omitted := omittedLine(raw, &env)
+	if len(env.Results) == 0 && len(env.ValidationErrors) == 0 && omitted == "" {
 		if env.Message == "" {
 			return raw
 		}
@@ -104,6 +153,13 @@ func FormatTaskMessage(raw string) string {
 		for _, v := range env.ValidationErrors {
 			fmt.Fprintf(&b, "  • %s %s: %s\n", v.Type, v.Name, v.Message)
 		}
+	}
+
+	if omitted != "" {
+		if b.Len() > 0 {
+			b.WriteString("\n\n")
+		}
+		b.WriteString(omitted)
 	}
 
 	return strings.TrimRight(b.String(), "\n")

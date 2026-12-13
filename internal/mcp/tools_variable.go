@@ -437,11 +437,10 @@ func (s *Server) handleVariableDelete(ctx context.Context, req *mcp.CallToolRequ
 	defer cancel()
 
 	if err := s.svc.VariableDelete(apiCtx, scope, org, input.Entity, input.Name); err != nil {
-		var apiErr *api.APIError
-		if errors.As(err, &apiErr) && len(apiErr.BlockingResources) > 0 {
+		if blocked, ok := service.DeleteBlockers(err); ok {
 			return s.errorResultWithData(err, map[string]interface{}{
-				"overrides":      apiErr.BlockingResources,
-				"override_count": max(apiErr.BlockingCount, len(apiErr.BlockingResources)),
+				"overrides":      blocked.Names,
+				"override_count": blocked.Count,
 			})
 		}
 		return s.errorResult(err)

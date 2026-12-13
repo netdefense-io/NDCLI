@@ -386,3 +386,19 @@ func TestTaskListJSONCarriesThePagingAndTheFilters(t *testing.T) {
 		t.Errorf("filters = %v with no echo, want absent", got["filters"])
 	}
 }
+
+func TestJSONTaskCarriesTheSyncOmittedCounts(t *testing.T) {
+	task := &models.Task{ID: "abcd1234", Type: "SYNC", Message: `{"message":"x","results":[],"validation_errors":[],"omitted_results":7,"omitted_validation_errors":0}`}
+	b, err := json.Marshal(newJSONTask(task))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]interface{}
+	_ = json.Unmarshal(b, &m)
+	if m["omitted_results"] != float64(7) {
+		t.Errorf("omitted_results = %v", m["omitted_results"])
+	}
+	if _, ok := m["omitted_validation_errors"]; ok {
+		t.Errorf("zero count present: %s", b)
+	}
+}

@@ -114,6 +114,9 @@ func (s *Service) ConsoleConnectWithProgress(ctx context.Context, org, deviceNam
 	if deviceName == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "device name is required"}
 	}
+	if err := checkPathNames(org, deviceName); err != nil {
+		return nil, err
+	}
 
 	if connectTimeout <= 0 {
 		connectTimeout = 5 * time.Minute
@@ -132,7 +135,7 @@ func (s *Service) ConsoleConnectWithProgress(ctx context.Context, org, deviceNam
 	progress(fmt.Sprintf("Requesting a connect task for %s", deviceName))
 	var initResp models.ConnectInitResponse
 	for attempt := 0; ; attempt++ {
-		resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/connect", org, deviceName), nil)
+		resp, err := s.api.Post(ctx, DevicePath(org, deviceName, "connect"), nil)
 		if err == nil {
 			err = api.ParseResponse(resp, &initResp)
 			if err == nil {

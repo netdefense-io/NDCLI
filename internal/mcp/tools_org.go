@@ -156,7 +156,7 @@ func (s *Server) registerOrgTools() {
 
 	s.addTool(&mcp.Tool{
 		Name:        "ndcli.org.delete",
-		Description: "Permanently delete an organization. Requires confirm=true. Cannot be undone.",
+		Description: "Permanently delete an organization. Refused with HAS_DEPENDENCIES while it has active OUs other than its default; data.blocking_resources lists them and data.blocking_count counts them. Requires confirm=true. Cannot be undone.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -497,6 +497,12 @@ func (s *Server) handleOrgDelete(ctx context.Context, req *mcp.CallToolRequest) 
 	defer cancel()
 
 	if err := s.svc.OrgDelete(apiCtx, input.Name); err != nil {
+		if blocked, ok := service.DeleteBlockers(err); ok {
+			return s.errorResultWithData(err, map[string]interface{}{
+				"blocking_resources": blocked.Names,
+				"blocking_count":     blocked.Count,
+			})
+		}
 		return s.errorResult(err)
 	}
 	return s.successResult(map[string]interface{}{

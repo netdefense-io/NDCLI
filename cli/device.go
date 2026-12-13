@@ -525,9 +525,25 @@ func runDeviceConnect(cmd *cobra.Command, args []string) error {
 
 	// The server says which transport the session gets. A direct-peer one is
 	// opened and run here; anything else goes on below as it always has.
-	direct, info, err := svc.DirectConnect(ctx, org, deviceName, service.DirectConnectOpts{Timeout: timeout, Progress: spinner.UpdateMessage})
+	// handedBack: the signals went back before a given-up session was
+	// cancelled, which also cancels ctx; interrupted says whether the user's
+	// interrupt had ended it by then.
+	handedBack, interrupted := false, false
+	direct, info, err := svc.DirectConnect(ctx, org, deviceName, service.DirectConnectOpts{
+		Timeout:  timeout,
+		Progress: spinner.UpdateMessage,
+		// A second Ctrl-C while a given-up session is cancelled must still
+		// end the process.
+		BeforeCancel: func() {
+			handedBack, interrupted = true, ctx.Err() != nil
+			stopSignals()
+		},
+	})
 	if err != nil {
 		spinner.Stop()
+		if handedBack && !interrupted {
+			return service.ConnectAdvice(err, connectAgentTooOldHint(deviceName))
+		}
 		return service.ConnectAdvice(connectError(ctx, err), connectAgentTooOldHint(deviceName))
 	}
 	if direct != nil {
@@ -542,7 +558,7 @@ func runDeviceConnect(cmd *cobra.Command, args []string) error {
 	}
 
 	// Step 1: Initiate connection
-	resp, err := apiClient.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/connect", org, deviceName), nil)
+	resp, err := apiClient.Post(ctx, service.DevicePath(org, deviceName, "connect"), nil)
 	if err != nil {
 		spinner.Stop()
 		return connectError(ctx, err)

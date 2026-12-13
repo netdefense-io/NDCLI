@@ -7,6 +7,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/netdefense-io/NDCLI/internal/models"
+	"github.com/netdefense-io/NDCLI/internal/output"
 	"github.com/netdefense-io/NDCLI/internal/service"
 )
 
@@ -43,6 +44,7 @@ type taskIDInput struct {
 // left to the caller to guess from the raw message.
 const syncResultGuide = "A SYNC task's message is a JSON envelope: message (the summary line), " +
 	"results[] (type, name, action, status, code, error) and validation_errors[]. " +
+	"A result too large to store whole has rows left out, counted by omitted_results and omitted_validation_errors (present only when non-zero). " +
 	"A result with status warning is informational; status skipped means the device left that item alone on purpose, not a failure; error and blocked results are failures. " +
 	"A local rule that rule placement moved has action renumbered, with its old and new sequence in before/after."
 
@@ -312,6 +314,22 @@ func addFirmwareTrackResult(data map[string]interface{}, t *models.Task) {
 	}
 }
 
+// addSyncOmitted joins the counts of the rows NDBroker left out of a SYNC
+// message too large to store whole, as fields beside message. Absent when
+// nothing was left out.
+func addSyncOmitted(data map[string]interface{}, t *models.Task) {
+	if t.Type != models.TaskTypeSync {
+		return
+	}
+	results, validationErrors := output.SyncOmitted(t.Message)
+	if results > 0 {
+		data["omitted_results"] = results
+	}
+	if validationErrors > 0 {
+		data["omitted_validation_errors"] = validationErrors
+	}
+}
+
 func taskFull(t *models.Task) map[string]interface{} {
 	full := map[string]interface{}{
 		"task":          t.ID,
@@ -330,5 +348,6 @@ func taskFull(t *models.Task) map[string]interface{} {
 	}
 	addTaskProvenance(full, t)
 	addFirmwareTrackResult(full, t)
+	addSyncOmitted(full, t)
 	return full
 }

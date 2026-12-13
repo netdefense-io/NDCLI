@@ -34,14 +34,18 @@ type releaseConfig struct {
 	} `yaml:"brews"`
 }
 
-// readRelease reads a file of the release pipeline. The public mirror
-// carries none of them, and the test is skipped there.
+// privateRepoMarker is a file the publish-source job never copies to the
+// public mirror, which carries no release pipeline.
+const privateRepoMarker = "../../.github/workflows/release-please.yml"
+
+// readRelease reads a file of the release pipeline. The test is skipped on
+// the public mirror, and a file missing anywhere else fails it.
 func readRelease(t *testing.T, path string) []byte {
 	t.Helper()
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skipf("%s is not in this tree", path)
+	if _, err := os.Stat(privateRepoMarker); errors.Is(err, fs.ErrNotExist) {
+		t.Skipf("%s is not in this tree: the public mirror has no release pipeline", privateRepoMarker)
 	}
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

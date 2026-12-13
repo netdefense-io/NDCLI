@@ -3,12 +3,10 @@ package mcp
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/netdefense-io/NDCLI/internal/api"
 	"github.com/netdefense-io/NDCLI/internal/models"
 	"github.com/netdefense-io/NDCLI/internal/service"
 )
@@ -336,14 +334,13 @@ func (s *Server) handleOUDelete(ctx context.Context, req *mcp.CallToolRequest) (
 	if err := s.svc.OUDelete(apiCtx, org, input.OU); err != nil {
 		// Surface BlockingResources from a 409 as structured data instead
 		// of just "API_ERROR: ...".
-		var apiErr *api.APIError
-		if errors.As(err, &apiErr) && len(apiErr.BlockingResources) > 0 {
+		if blocked, ok := service.DeleteBlockers(err); ok {
 			return s.successResult(map[string]interface{}{
 				"action":           "blocked",
 				"ou":               input.OU,
-				"blocking_devices": apiErr.BlockingResources,
-				"blocking_count":   len(apiErr.BlockingResources),
-			}, fmt.Sprintf("Cannot delete OU '%s' — %d active device(s) must be removed first", input.OU, len(apiErr.BlockingResources)))
+				"blocking_devices": blocked.Names,
+				"blocking_count":   blocked.Count,
+			}, fmt.Sprintf("Cannot delete OU '%s' — %d active device(s) must be removed first", input.OU, blocked.Count))
 		}
 		return s.errorResult(err)
 	}

@@ -53,9 +53,14 @@ type DirectConnectOpts struct {
 	Timeout time.Duration
 	// Progress, when set, is told each step.
 	Progress func(string)
-	// RefuseReadOnly refuses a session the caller's role makes read-only,
-	// before the device is asked for one.
+	// RefuseReadOnly refuses a session the caller's role makes read-only:
+	// before the device is asked for one when the preflight says so, and
+	// when the status says so at the end of the wait.
 	RefuseReadOnly bool
+	// BeforeCancel, when set, is called before a session given up is
+	// cancelled, which waits on the control plane for up to 10 s. It runs
+	// on the goroutine that called DirectConnect, before it returns.
+	BeforeCancel func()
 }
 
 // DirectConnect is a session on direct-peer + encrypted relay whose device
@@ -84,13 +89,16 @@ func (s *Service) ConnectPreflight(ctx context.Context, org, deviceName string) 
 	if deviceName == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "device name is required"}
 	}
+	if err := checkPathNames(org, deviceName); err != nil {
+		return nil, err
+	}
 	// This program always offers both transports. A companion that is
 	// missing fails a direct-peer session; it never chooses the other one.
 	params := url.Values{
 		"transport": {models.ConnectTransportDirectPeer, models.ConnectTransportRelayLegacy},
 		"protocol":  {strconv.Itoa(pathfinder.DirectProtocol)},
 	}
-	endpoint := fmt.Sprintf("/api/v1/organizations/%s/devices/%s/connect-info", org, deviceName)
+	endpoint := DevicePath(org, deviceName, "connect-info")
 	for attempt := 0; ; attempt++ {
 		var info models.ConnectInfo
 		resp, err := s.api.GetValues(ctx, endpoint, params)
@@ -119,6 +127,23 @@ func (s *Service) ConnectPreflight(ctx context.Context, org, deviceName string) 
 			return nil, err
 		}
 	}
+}
+
+// DevicePath is /api/v1/organizations/{org}/devices/{device}/{leaf}, with the
+// organization and device names path-escaped: both are user input.
+func DevicePath(org, device, leaf string) string {
+	return "/api/v1/organizations/" + url.PathEscape(org) + "/devices/" + url.PathEscape(device) + "/" + leaf
+}
+
+// checkPathNames refuses a name that path-escaping leaves a dot segment, which
+// a server or proxy on the way may resolve as one.
+func checkPathNames(names ...string) error {
+	for _, name := range names {
+		if name == "." || name == ".." {
+			return &Error{Code: CodeInvalidInput, Message: fmt.Sprintf("%q is not an organization or device name", name)}
+		}
+	}
+	return nil
 }
 
 // checkDirectInfo refuses a direct-peer answer that lacks what a session is
@@ -166,10 +191,13 @@ func (s *Service) DirectConnect(ctx context.Context, org, deviceName string, opt
 		retryBy = d
 	}
 
+	opts.Progress = progress
 	checked := false
 	throttled := 0
 	var last error
-	for start := 0; start < directConnectStarts; start++ {
+	// starts counts the requests a refusal answered with a new start; a 429
+	// starts anew too, but only after its wait, and is bounded by that.
+	for starts := 0; starts < directConnectStarts; {
 		info, err := s.ConnectPreflight(ctx, org, deviceName)
 		if err != nil {
 			return nil, nil, err
@@ -196,36 +224,43 @@ func (s *Service) DirectConnect(ctx context.Context, org, deviceName string, opt
 		}
 
 		progress(fmt.Sprintf("Requesting a %s session to %s", models.ConnectTransportName(models.ConnectTransportDirectPeer), deviceName))
-		opened, err := s.openDirect(ctx, org, deviceName, info)
+		opened, err := s.openDirect(ctx, org, deviceName, info, opts)
 		if err == nil {
-			return s.awaitDirect(ctx, deviceName, info, opened, deadline, retryBy, progress)
+			return s.awaitDirect(ctx, deviceName, info, opened, deadline, retryBy, opts)
 		}
 		last = err
 		switch api.GetErrorCode(err) {
 		case APICodeConnectTransportUnsupported, APICodeConnectInfoStale, APICodeConnectIDConflict:
 			// Each is answered by a new start: the server's answer again, a
 			// new secret, a new request.
+			starts++
 			continue
 		}
 		// A 429 comes before anything is created. The expiry held through
 		// the wait may be too close by then, so this too starts anew.
 		var apiErr *api.APIError
-		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusTooManyRequests {
-			wait, ok := consoleRetryWait(err, throttled, false)
-			if !ok || time.Now().Add(wait).After(retryBy) {
-				return nil, nil, err
-			}
-			throttled++
-			start--
-			progress(fmt.Sprintf("The control plane refused the connect request; retrying in %ds", pathfinder.RetryAfterSeconds(wait)))
-			if err := consoleWait(ctx, wait); err != nil {
-				return nil, nil, err
-			}
-			continue
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusTooManyRequests {
+			return nil, nil, err
 		}
-		return nil, nil, err
+		wait, ok := consoleRetryWait(err, throttled, false)
+		if !ok || time.Now().Add(wait).After(retryBy) {
+			return nil, nil, err
+		}
+		throttled++
+		progress(fmt.Sprintf("The control plane refused the connect request; retrying in %ds", pathfinder.RetryAfterSeconds(wait)))
+		if err := consoleWait(ctx, wait); err != nil {
+			return nil, nil, err
+		}
 	}
 	return nil, nil, last
+}
+
+// cancelDirect cancels a direct-peer session that was given up.
+func (s *Service) cancelDirect(task string, opts DirectConnectOpts) {
+	if opts.BeforeCancel != nil {
+		opts.BeforeCancel()
+	}
+	_ = s.CloseConnectSession(task)
 }
 
 // directOpened is a direct-peer request the server accepted.
@@ -237,7 +272,7 @@ type directOpened struct {
 // openDirect makes one session's secret, seals it to the device and asks the
 // server for the session. The secret is used for this one request: whatever
 // the answer, a second request gets a new one.
-func (s *Service) openDirect(ctx context.Context, org, deviceName string, info *models.ConnectInfo) (*directOpened, error) {
+func (s *Service) openDirect(ctx context.Context, org, deviceName string, info *models.ConnectInfo, opts DirectConnectOpts) (*directOpened, error) {
 	secret, err := newDirectSecret()
 	if err != nil {
 		return nil, &Error{Code: CodeAPIError, Message: fmt.Sprintf("the session's secret could not be made: %v", err), Err: err}
@@ -265,7 +300,7 @@ func (s *Service) openDirect(ctx context.Context, org, deviceName string, info *
 	}
 
 	var initResp models.ConnectInitResponse
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/connect", org, deviceName), body)
+	resp, err := s.api.Post(ctx, DevicePath(org, deviceName, "connect"), body)
 	if err != nil {
 		return nil, wrapAPI("initiate connect: %v", err)
 	}
@@ -281,7 +316,7 @@ func (s *Service) openDirect(ctx context.Context, org, deviceName string, info *
 	// A server that ignored the request's body started a websocket relay
 	// session. It is never used in place of the one that was asked for.
 	if initResp.Transport != models.ConnectTransportDirectPeer || (initResp.ConnectID != "" && initResp.ConnectID != secret.ConnectID) {
-		_ = s.CloseConnectSession(initResp.Task)
+		s.cancelDirect(initResp.Task, opts)
 		return nil, &Error{Code: CodeAPIError, Message: fmt.Sprintf("the server did not start the %s session that was asked for; what it started was cancelled", models.ConnectTransportName(models.ConnectTransportDirectPeer))}
 	}
 	return &directOpened{
@@ -301,7 +336,8 @@ func (s *Service) openDirect(ctx context.Context, org, deviceName string, info *
 // session is dialed when, and only when, its task is COMPLETED and the server
 // calls the session ready. The server ends a task the device never answers,
 // so the caller's timeout is only the backstop.
-func (s *Service) awaitDirect(ctx context.Context, deviceName string, info *models.ConnectInfo, opened *directOpened, deadline, retryBy time.Time, progress func(string)) (*DirectConnect, *models.ConnectInfo, error) {
+func (s *Service) awaitDirect(ctx context.Context, deviceName string, info *models.ConnectInfo, opened *directOpened, deadline, retryBy time.Time, opts DirectConnectOpts) (*DirectConnect, *models.ConnectInfo, error) {
+	progress := opts.Progress
 	// settled: the task ended on its own, or the session is the caller's.
 	// Anything else that ends the wait cancels the task, so the device stops
 	// listening for nobody.
@@ -313,7 +349,7 @@ func (s *Service) awaitDirect(ctx context.Context, deviceName string, info *mode
 			clear(opened.session.PresharedKey[:])
 		}
 		if !settled {
-			_ = s.CloseConnectSession(opened.task)
+			s.cancelDirect(opened.task, opts)
 		}
 	}()
 
@@ -361,11 +397,16 @@ func (s *Service) awaitDirect(ctx context.Context, deviceName string, info *mode
 				}
 				return nil, nil, &Error{Code: CodeAPIError, Message: "connect failed: " + msg}
 			}
-			settled, handed = true, true
+			// The status has the last word on the role: it may have
+			// changed since the preflight.
 			readOnly := info.ReadOnly
 			if status.ReadOnly != nil {
 				readOnly = *status.ReadOnly
 			}
+			if opts.RefuseReadOnly && readOnly {
+				return nil, nil, &Error{Code: CodeReadOnlySession, Message: pathfinder.ErrReadOnlySession.Message}
+			}
+			settled, handed = true, true
 			return &DirectConnect{
 				Task:       opened.task,
 				DeviceName: deviceName,

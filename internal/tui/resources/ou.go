@@ -109,7 +109,7 @@ func (ouResource) Execute(ctx context.Context, svc *service.Service, org, id, ac
 		return "removed template " + args["template"] + " from " + id, nil
 	case "x":
 		if err := svc.OUDelete(ctx, org, id); err != nil {
-			return "", err
+			return "", deleteRefusal(err, "active device(s)")
 		}
 		return "deleted " + id, nil
 	}

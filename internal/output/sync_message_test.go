@@ -156,3 +156,70 @@ func TestWriteResultLines_KeepsSoftwareResults(t *testing.T) {
 		t.Errorf("software results dropped from the rendered output:\n%s", out)
 	}
 }
+
+const trimmedNote = ` [3 of 5 rows left out to fit 61440 bytes]`
+
+func TestFormatTaskMessage_OmittedCountsShownOnceWithoutBrokerNote(t *testing.T) {
+	raw := `{"message":"Rules +1","results":[{"type":"rule","name":"r1","action":"created","status":"success"}],` +
+		`"validation_errors":[],"omitted_results":412,"omitted_validation_errors":1}`
+	got := FormatTaskMessage(raw)
+	if n := strings.Count(got, "not shown"); n != 1 || !strings.Contains(got, "412 results and 1 validation error not shown") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestFormatTaskMessage_BrokerNoteIsNotRepeated(t *testing.T) {
+	raw := `{"message":"Rules +1` + trimmedNote + `","results":[{"type":"rule","name":"r1","action":"created","status":"success"}],` +
+		`"validation_errors":[],"omitted_results":3,"omitted_validation_errors":0}`
+	got := FormatTaskMessage(raw)
+	if strings.Contains(got, "not shown") || strings.Count(got, "left out") != 1 {
+		t.Errorf("count repeated: %q", got)
+	}
+}
+
+func TestFormatTaskMessage_AllRowsOmitted(t *testing.T) {
+	raw := `{"message":"Rules +1","results":[],"validation_errors":[],"omitted_results":1,"omitted_validation_errors":0}`
+	got := FormatTaskMessage(raw)
+	if !strings.Contains(got, "1 result not shown") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestFormatTaskMessage_NoOmittedLineWhenZero(t *testing.T) {
+	raw := `{"message":"Rules +1","results":[{"type":"rule","name":"r1","action":"created","status":"success"}],` +
+		`"validation_errors":[],"omitted_results":0,"omitted_validation_errors":0}`
+	if got := FormatTaskMessage(raw); strings.Contains(got, "not shown") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSyncOmitted(t *testing.T) {
+	for raw, want := range map[string][2]int{
+		`{"omitted_results":4,"omitted_validation_errors":2}`: {4, 2},
+		`{"omitted_results":-1}`:                              {0, 0},
+		`{"message":"x"}`:                                     {0, 0},
+		`plain text`:                                          {0, 0},
+		`{"omitted_results":"many"}`:                          {0, 0},
+	} {
+		r, v := SyncOmitted(raw)
+		if r != want[0] || v != want[1] {
+			t.Errorf("%s: got %d,%d want %v", raw, r, v, want)
+		}
+	}
+}
+
+func TestFormatTaskMessage_MalformedCountKeepsTheRendering(t *testing.T) {
+	raw := `{"message":"Rules +1","results":[{"type":"rule","name":"r1","action":"created","status":"success"}],` +
+		`"validation_errors":[],"omitted_results":"many"}`
+	got := FormatTaskMessage(raw)
+	if !strings.Contains(got, "Changes:") || strings.Contains(got, "{") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestFormatTaskMessage_BrokerNoteCoversBothCounts(t *testing.T) {
+	raw := `{"message":"Rules +1` + trimmedNote + `","results":[],"validation_errors":[],"omitted_results":2,"omitted_validation_errors":1}`
+	if got := FormatTaskMessage(raw); strings.Contains(got, "not shown") {
+		t.Errorf("got %q", got)
+	}
+}

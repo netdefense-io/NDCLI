@@ -267,14 +267,23 @@ type jsonTask struct {
 	StartedAt           *time.Time                  `json:"started_at"`
 	DurationSeconds     *int64                      `json:"duration_seconds"`
 	FirmwareTrackResult *models.FirmwareTrackResult `json:"firmware_track_result,omitempty"`
+	// Counts of the rows NDBroker left out of a SYNC message, when any.
+	OmittedResults          int `json:"omitted_results,omitempty"`
+	OmittedValidationErrors int `json:"omitted_validation_errors,omitempty"`
 }
 
 func newJSONTask(task *models.Task) jsonTask {
+	var omittedResults, omittedErrors int
+	if task.Type == models.TaskTypeSync {
+		omittedResults, omittedErrors = SyncOmitted(task.Message)
+	}
 	return jsonTask{
-		Task:                *task,
-		StartedAt:           task.DispatchedAt,
-		DurationSeconds:     task.DurationSeconds(),
-		FirmwareTrackResult: firmwareTrackResultFor(task),
+		Task:                    *task,
+		StartedAt:               task.DispatchedAt,
+		DurationSeconds:         task.DurationSeconds(),
+		FirmwareTrackResult:     firmwareTrackResultFor(task),
+		OmittedResults:          omittedResults,
+		OmittedValidationErrors: omittedErrors,
 	}
 }
 

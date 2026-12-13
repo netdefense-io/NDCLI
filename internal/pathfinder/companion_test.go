@@ -1059,3 +1059,32 @@ func (w linkWriter) Write(p []byte) (int, error) {
 	}
 	return len(p), nil
 }
+
+// A companion that cannot be started is never given the keys, and this
+// process keeps none either.
+func TestTheSessionsKeysAreClearedWhenTheCompanionCannotStart(t *testing.T) {
+	unstartable := t.TempDir()
+	if err := os.WriteFile(filepath.Join(unstartable, companionFileName()), []byte("not a program"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, install := range map[string]func(t *testing.T){
+		"missing":       func(t *testing.T) { installedIn(t, t.TempDir()) },
+		"not a program": func(t *testing.T) { installedIn(t, unstartable) },
+		"another release": func(t *testing.T) {
+			installCompanion(t, scenario{"hello": map[string]any{"event": "hello", "version": "0.0.1", "protocol": companionProtocol}})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			quickCompanionWaits(t)
+			install(t)
+			session := directSession()
+			if _, err := directClient(t, session).ConnectExecContext(t.Context()); err == nil {
+				t.Fatal("the session was set up")
+			}
+			var zero [32]byte
+			if session.ClientKey != zero || session.DeviceKey != zero || session.PresharedKey != zero {
+				t.Error("the session's keys are still in memory")
+			}
+		})
+	}
+}

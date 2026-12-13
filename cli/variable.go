@@ -479,13 +479,12 @@ func makeVarDeleteHandler(meta variableScopeMeta) func(*cobra.Command, []string)
 		}
 
 		if err := svc.VariableDelete(ctx, meta.scope, org, entity, varName); err != nil {
-			var apiErr *api.APIError
-			if errors.As(err, &apiErr) && len(apiErr.BlockingResources) > 0 {
-				header := apiErr.Message
-				if apiErr.BlockingCount > len(apiErr.BlockingResources) {
-					header = fmt.Sprintf("%s (%d in all, %d listed)", header, apiErr.BlockingCount, len(apiErr.BlockingResources))
+			if blocked, ok := service.DeleteBlockers(err); ok {
+				header := blocked.Message
+				if blocked.Count > len(blocked.Names) {
+					header = fmt.Sprintf("%s (%d in all, %d listed)", header, blocked.Count, len(blocked.Names))
 				}
-				return refusalWithList(err, header+":", "", apiErr.BlockingResources)
+				return refusalWithList(err, header+":", "", blocked.Names)
 			}
 			return err
 		}
