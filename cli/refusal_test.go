@@ -221,3 +221,26 @@ func TestMainHelperProcess(t *testing.T) {
 	os.Args = append([]string{"ndcli"}, args...)
 	os.Exit(ExitCode(Execute()))
 }
+
+// NDManager refuses to delete an org variable while it has overrides; the
+// refusal names them, and says how many there are when it lists only some.
+func TestVariableOrgDeleteBlockedByOverridesIsAnError(t *testing.T) {
+	cmd := findCommand(t, "variable", "org", "delete")
+	defer setFlags(t, cmd, map[string]string{"yes": "true"})()
+	var err error
+	stdout, _ := runStreams(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/api/v1/organizations/acme/variables/region" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, `{"error":"Cannot delete variable 'region' while scope overrides exist","code":"HAS_DEPENDENCIES",`+
+			`"blocking_resources":["OU 'branch'","device 'fw01'"],"count":12,`+
+			`"detail":"Variable 'region' still has 12 scope override(s) (OU 'branch', device 'fw01', and 10 more); delete each override first, then delete this variable."}`)
+	}, "table", "", func() error {
+		err = cmd.RunE(cmd, []string{"region"})
+		return nil
+	})
+	assertRefusal(t, err, stdout, "HAS_DEPENDENCIES",
+		"Cannot delete variable 'region' while scope overrides exist (12 in all, 2 listed):\n  • OU 'branch'\n  • device 'fw01'")
+}

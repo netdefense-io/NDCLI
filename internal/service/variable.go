@@ -280,31 +280,3 @@ func (s *Service) VariableOverview(ctx context.Context, org string, opts Variabl
 		PerPage:   perPage,
 	}, nil
 }
-
-// VariableCountNonOrgDefinitions returns how many non-org-scope definitions
-// exist for a single variable name. Used by the CLI to warn before
-// cascade-deleting an org variable.
-func (s *Service) VariableCountNonOrgDefinitions(ctx context.Context, org, name string) int {
-	if name == "" {
-		return 0
-	}
-	overview, err := s.VariableOverview(ctx, org, VariableOverviewOpts{
-		NameFilter: fmt.Sprintf("^%s$", name),
-	})
-	if err != nil {
-		return 0
-	}
-	for _, v := range overview.Variables {
-		if v.Name != name {
-			continue
-		}
-		count := 0
-		for _, def := range v.Definitions {
-			if def.Scope != "organization" {
-				count++
-			}
-		}
-		return count
-	}
-	return 0
-}

@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
@@ -468,14 +467,6 @@ func makeVarDeleteHandler(meta variableScopeMeta) func(*cobra.Command, []string)
 		ctx := context.Background()
 		skipConfirm, _ := cmd.Flags().GetBool("yes")
 
-		// Org-scope deletes cascade to other-scope overrides — warn first.
-		overrideCount := 0
-		if meta.scope == service.VarScopeOrg {
-			if overrideCount = svc.VariableCountNonOrgDefinitions(ctx, org, varName); overrideCount > 0 {
-				_, _ = color.New(color.FgYellow).Fprintf(os.Stderr, "WARNING: This will also delete %d override(s) at other scopes (OU, template, device)\n", overrideCount)
-			}
-		}
-
 		if !skipConfirm {
 			msg := fmt.Sprintf("Delete variable '%s'", varName)
 			if meta.requiresEntity {
@@ -488,10 +479,18 @@ func makeVarDeleteHandler(meta variableScopeMeta) func(*cobra.Command, []string)
 		}
 
 		if err := svc.VariableDelete(ctx, meta.scope, org, entity, varName); err != nil {
+			var apiErr *api.APIError
+			if errors.As(err, &apiErr) && len(apiErr.BlockingResources) > 0 {
+				header := apiErr.Message
+				if apiErr.BlockingCount > len(apiErr.BlockingResources) {
+					header = fmt.Sprintf("%s (%d in all, %d listed)", header, apiErr.BlockingCount, len(apiErr.BlockingResources))
+				}
+				return refusalWithList(err, header+":", "", apiErr.BlockingResources)
+			}
 			return err
 		}
 		return formatter.FormatActionResult(&models.ActionResult{Resource: "name", Name: varName, Action: "deleted",
-			Details: map[string]interface{}{"scope": string(meta.scope), "entity": entity, "cascade_count": overrideCount},
+			Details: map[string]interface{}{"scope": string(meta.scope), "entity": entity},
 			Message: fmt.Sprintf("Variable deleted: %s", varName)})
 	}
 }

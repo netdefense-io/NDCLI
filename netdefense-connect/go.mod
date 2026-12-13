@@ -1,6 +1,6 @@
 module github.com/netdefense-io/NDCLI/netdefense-connect
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/tailscale/tailcat v0.7.0

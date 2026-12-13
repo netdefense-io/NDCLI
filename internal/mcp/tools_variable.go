@@ -196,7 +196,7 @@ func (s *Server) registerVariableTools() {
 
 	s.addTool(&mcp.Tool{
 		Name:        "ndcli.variable.delete",
-		Description: "Delete a variable. Deleting an org-scope variable cascades to overrides at OU/template/device — the response includes the cascade count for situational awareness. Requires confirm=true.",
+		Description: "Delete a variable. An org-scope variable is refused with HAS_DEPENDENCIES while it has overrides at OU/template/device; data.overrides lists them. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -429,33 +429,28 @@ func (s *Server) handleVariableDelete(ctx context.Context, req *mcp.CallToolRequ
 		return s.errorResult(err)
 	}
 
+	if !input.Confirm {
+		return s.previewResult("delete variable", input.Name)
+	}
+
 	apiCtx, cancel := contextWithTimeout()
 	defer cancel()
 
-	// For org-scope, surface the cascade count even on the preview path so
-	// the caller can decide whether to confirm.
-	overrides := 0
-	if scope == service.VarScopeOrg {
-		overrides = s.svc.VariableCountNonOrgDefinitions(apiCtx, org, input.Name)
-	}
-
-	if !input.Confirm {
-		target := input.Name
-		if overrides > 0 {
-			target = fmt.Sprintf("%s (cascades to %d override(s))", input.Name, overrides)
-		}
-		return s.previewResult("delete variable", target)
-	}
-
 	if err := s.svc.VariableDelete(apiCtx, scope, org, input.Entity, input.Name); err != nil {
+		var apiErr *api.APIError
+		if errors.As(err, &apiErr) && len(apiErr.BlockingResources) > 0 {
+			return s.errorResultWithData(err, map[string]interface{}{
+				"overrides":      apiErr.BlockingResources,
+				"override_count": max(apiErr.BlockingCount, len(apiErr.BlockingResources)),
+			})
+		}
 		return s.errorResult(err)
 	}
 	return s.successResult(map[string]interface{}{
-		"name":          input.Name,
-		"scope":         input.Scope,
-		"entity":        input.Entity,
-		"cascade_count": overrides,
-		"action":        "deleted",
+		"name":   input.Name,
+		"scope":  input.Scope,
+		"entity": input.Entity,
+		"action": "deleted",
 	}, fmt.Sprintf("Variable '%s' deleted", input.Name))
 }
 

@@ -389,10 +389,10 @@ func TestScheduleAndVariableCommandsPrintOneJSONDocument(t *testing.T) {
 			json: map[string]string{"action": "updated"}, mcp: []string{"variable", "action"},
 			line: "Variable updated: region"},
 		{path: []string{"variable", "org", "delete"}, args: []string{"region"},
-			json: map[string]string{"name": "region", "action": "deleted", "scope": "org", "entity": ""}, mcp: []string{"name", "scope", "entity", "cascade_count", "action"},
+			json: map[string]string{"name": "region", "action": "deleted", "scope": "org", "entity": ""}, mcp: []string{"name", "scope", "entity", "action"},
 			line: "Variable deleted: region"},
 		{path: []string{"variable", "device", "delete"}, args: []string{"fw01", "region"},
-			json: map[string]string{"name": "region", "action": "deleted", "scope": "device", "entity": "fw01"}, mcp: []string{"name", "scope", "entity", "cascade_count", "action"},
+			json: map[string]string{"name": "region", "action": "deleted", "scope": "device", "entity": "fw01"}, mcp: []string{"name", "scope", "entity", "action"},
 			line: "Variable deleted: region"},
 	})
 }
@@ -412,9 +412,9 @@ func TestVariableCreateJSONCarriesTheVariable(t *testing.T) {
 	}
 }
 
-// The warnings shown before a prompt go to stderr, so -f json is still one
-// document: an org variable's overrides, and the backup spec's.
-func TestScheduleAndVariableWarningsGoToStderr(t *testing.T) {
+// The warning shown before a prompt goes to stderr, so -f json is still one
+// document: the backup spec's.
+func TestScheduleWarningsGoToStderr(t *testing.T) {
 	cases := []struct {
 		path        []string
 		args        []string
@@ -423,10 +423,6 @@ func TestScheduleAndVariableWarningsGoToStderr(t *testing.T) {
 		key, warned string
 		want        interface{}
 	}{
-		{path: []string{"variable", "org", "delete"}, args: []string{"region"}, flags: map[string]string{"yes": "true"},
-			get:  "/api/v1/organizations/acme/variables",
-			body: `{"items":[{"name":"region","definitions":[{"scope":"organization"},{"scope":"device","scope_name":"fw01"}]}],"total":1}`,
-			key:  "cascade_count", want: float64(1), warned: "This will also delete 1 override(s)"},
 		{path: []string{"schedule", "tasks", "remove"}, args: []string{"Ab12Cd34"}, flags: map[string]string{"force": "true"},
 			get:  "/api/v1/organizations/acme/scheduled-tasks/Ab12Cd34",
 			body: `{"code":"Ab12Cd34","schedule_name":"nightly","kind":"BACKUP","request":{},"enabled":true}`,

@@ -2,8 +2,11 @@ package resources
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
+	"github.com/netdefense-io/NDCLI/internal/api"
 	"github.com/netdefense-io/NDCLI/internal/service"
 	"github.com/netdefense-io/NDCLI/internal/tui/registry"
 )
@@ -88,9 +91,23 @@ func (r ScopedVarResource) Execute(ctx context.Context, svc *service.Service, or
 		return "updated " + id, nil
 	case "x":
 		if err := svc.VariableDelete(ctx, r.Scope, org, r.Entity, id); err != nil {
-			return "", err
+			return "", variableDeleteRefusal(err)
 		}
 		return "deleted " + id, nil
 	}
 	return "", fmt.Errorf("unknown action %q", actionKey)
+}
+
+// variableDeleteRefusal puts the overrides that block a delete on the one line
+// the status bar shows. The status bar cuts a long line on the right, so the
+// count comes first and the server's sentence is left out. The code of the
+// wrapped refusal is the one that shows.
+func variableDeleteRefusal(err error) error {
+	var apiErr *api.APIError
+	if !errors.As(err, &apiErr) || len(apiErr.BlockingResources) == 0 {
+		return err
+	}
+	text := fmt.Sprintf("delete blocked by %d override(s): %s",
+		max(apiErr.BlockingCount, len(apiErr.BlockingResources)), strings.Join(apiErr.BlockingResources, ", "))
+	return &service.Error{Code: service.CodeAPIError, Message: text, Err: err}
 }
