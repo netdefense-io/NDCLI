@@ -39,6 +39,9 @@ func firmwareTrackResultLines(r *models.FirmwareTrackResult) []string {
 	if r.Reason != "" {
 		lines = append(lines, line("Reason", firmwareReasonFull(r.Reason)))
 	}
+	if r.Check != "" {
+		lines = append(lines, line("Check", firmwareCheckFull(r.Check)))
+	}
 	if r.FromVersion != "" || r.ToVersion != "" {
 		lines = append(lines, line("Version", firmwareVersionMove(r.FromVersion, r.ToVersion)))
 	}
@@ -67,6 +70,17 @@ func firmwareTrackResultLines(r *models.FirmwareTrackResult) []string {
 		lines = append(lines, line("Reinstall", strconv.Itoa(r.ReinstallEntries)+" same-version reinstall entry listed by the check (harmless)"))
 	}
 	return lines
+}
+
+// firmwareCheckFull is a check's phrase with its label, as the reason line
+// shows a reason, so a hold can be quoted by a token that outlives a rewording;
+// an unknown label shows once, as itself.
+func firmwareCheckFull(label string) string {
+	text := models.FirmwareCheckText(label)
+	if text == label {
+		return label
+	}
+	return text + " (" + label + ")"
 }
 
 // firmwareTrackResultSummary is the one-line form a task list shows:

@@ -46,6 +46,26 @@ var (
 		"boot_environment_made", "boot_environment_skipped_no_room", "boot_environment_off", "boot_environment_unavailable",
 		"third_party_repository", "third_party_package",
 	}
+	// NDDataModels v1.56.0 Schema.FIRMWARE_TRACK_CHECKS, in the tag's order: the
+	// check a held answer names as the one that made it hold.
+	nddataModelsFirmwareChecks = []string{
+		"api_not_configured", "record_unreadable", "record_missing", "record_write_failed",
+		"settings_unreadable", "installed_release_unreadable", "repository_unreadable", "mirror_unreachable",
+		"flavour_write_failed", "firmware_check_failed", "firmware_check_unusable", "catalog_unreadable",
+		"plan_not_in_catalog", "ha_state_unreadable", "upgrade_state_unreadable", "agent_repository_unreadable",
+		"disk_space_unreadable", "progress_log_unreadable", "update_request_error", "update_request_refused",
+		"update_not_settled", "internal_error",
+		"folder_missing", "release_not_completed",
+		"other_task_running", "backend_busy", "earlier_update_pending", "request_dropped", "no_time_to_retry", "no_time_left",
+		"mirror_series_mismatch", "abi_mismatch", "release_beyond_installed", "packages_added_or_removed",
+		"sets_inconsistent", "plan_release_unreadable", "release_not_above_installed", "release_beyond_target",
+		"other_series_offered", "upgrade_sets_unexpected", "changes_besides_upgrade", "no_hop",
+		"reboot_not_allowed", "not_at_hop_start", "installed_release_changed", "upgrade_incomplete",
+		"sets_pending", "upgrade_marker", "upgrade_staged",
+		"dispatched_late", "time_used_up",
+		"cache_space", "root_space", "ran_out_of_space",
+		"backed_off", "upgrade_aborted",
+	}
 	// NDManager b4e3de2 (1.97.0) openapi.json: the closed sets of the board and
 	// of the device rows, as the field descriptions list them. Lowercase on the
 	// wire.
@@ -96,6 +116,9 @@ func TestFirmwareWireValuesMatchNDDataModels(t *testing.T) {
 	}
 	if !slices.Equal(FirmwareNotes, nddataModelsFirmwareNotes) {
 		t.Errorf("notes = %v, want the NDDataModels v1.42.0 list, in its order: %v", FirmwareNotes, nddataModelsFirmwareNotes)
+	}
+	if !slices.Equal(FirmwareChecks, nddataModelsFirmwareChecks) {
+		t.Errorf("checks = %v, want the NDDataModels v1.56.0 list, in its order: %v", FirmwareChecks, nddataModelsFirmwareChecks)
 	}
 	for name, got := range map[string]string{
 		"enroll": FirmwareActionEnroll, "advance": FirmwareActionAdvance, "unenroll": FirmwareActionUnenroll,
@@ -191,6 +214,20 @@ func TestFirmwareReasonsCarryTheFiveHoldsOfTheMajorUpgradeInPlace(t *testing.T) 
 	}
 }
 
+// held_insufficient_space and held_upgrade_aborted also cover a first stage
+// that ran (ran_out_of_space, upgrade_aborted): only the installed versions
+// are known to be unchanged, so neither sentence promises the device is.
+func TestFirmwareStageHoldsNeverPromiseAnUntouchedDevice(t *testing.T) {
+	for _, code := range []string{"held_insufficient_space", "held_upgrade_aborted"} {
+		text := strings.ToLower(FirmwareReasonText(code))
+		for _, promise := range []string{"nothing was changed", "nothing changed", "before it changed", "changed the device", "untouched"} {
+			if strings.Contains(text, promise) {
+				t.Errorf("%s promises an untouched device (%q): %q", code, promise, text)
+			}
+		}
+	}
+}
+
 func TestFirmwareReasonText(t *testing.T) {
 	for _, code := range FirmwareReasons {
 		text := FirmwareReasonText(code)
@@ -249,6 +286,33 @@ func TestFirmwareNoteText(t *testing.T) {
 	}
 }
 
+// A check phrase is shown to customers: it names no internal module, file or
+// term of the agent's code, and a phrase for a check that follows a requested
+// update never promises that the device was left untouched.
+func TestFirmwareCheckText(t *testing.T) {
+	for _, label := range FirmwareChecks {
+		text := FirmwareCheckText(label)
+		if (text != strings.ToLower(text[:1])+text[1:] && !strings.HasPrefix(text, "OPNsense")) || strings.HasSuffix(text, ".") {
+			t.Errorf("check %q: %q should start in lower case and carry no full stop", label, text)
+		}
+		for _, bad := range []string{"NDAgent", "NDBroker", "NDManager", ".go", "panic"} {
+			if strings.Contains(text, bad) {
+				t.Errorf("check %q: %q names %q", label, text, bad)
+			}
+		}
+		if slices.Contains(strings.Fields(text), "hop") {
+			t.Errorf("check %q: %q names the hop table", label, text)
+		}
+	}
+	for _, label := range []string{"update_not_settled", "ran_out_of_space", "upgrade_aborted", "internal_error", "no_time_to_retry", "other_task_running"} {
+		for _, promise := range []string{"nothing", "untouched", "not changed", "unchanged"} {
+			if strings.Contains(FirmwareCheckText(label), promise) {
+				t.Errorf("check %q: %q promises %q", label, FirmwareCheckText(label), promise)
+			}
+		}
+	}
+}
+
 // Every closed set has a sentence for each of its words, and a word it does not
 // know comes back as itself: the sets say what has a sentence, they are never a
 // filter.
@@ -262,6 +326,7 @@ func TestFirmwareVocabulariesShowAnUnknownStringAsItself(t *testing.T) {
 		{"blocked reasons", FirmwareMajorBlockedReasons, FirmwareMajorBlockedReasonText},
 		{"device blocked_by", FirmwareDeviceMajorBlocked, FirmwareDeviceMajorBlockedText},
 		{"boot-environment last", FirmwareBootEnvironmentLasts, FirmwareBootEnvironmentLastText},
+		{"checks", FirmwareChecks, FirmwareCheckText},
 	} {
 		for _, word := range tc.words {
 			if text := tc.text(word); text == "" || text == word {
@@ -817,6 +882,17 @@ func TestParseFirmwareTrackResultReadsTheContractVectors(t *testing.T) {
 			"the largest valid result of a major upgrade: every key at its limit",
 			`{"action": "advance", "track": "regular", "outcome": "success", "reason": "applied", "drift": true, "reinstall_entries": 100000, "from_version": "99.99.99_999", "to_version": "99.99.99_999", "target_version": "26.7", "pinned_version": "99.99.99_999", "kind": "major", "notes": ["boot_environment_made", "boot_environment_skipped_no_room", "boot_environment_off", "boot_environment_unavailable", "third_party_repository", "third_party_package"]}`,
 			FirmwareTrackResult{Action: "advance", Track: "regular", Outcome: "success", Reason: "applied", Drift: true, ReinstallEntries: 100000, FromVersion: "99.99.99_999", ToVersion: "99.99.99_999", TargetVersion: "26.7", PinnedVersion: "99.99.99_999", Kind: "major", Notes: []string{"boot_environment_made", "boot_environment_skipped_no_room", "boot_environment_off", "boot_environment_unavailable", "third_party_repository", "third_party_package"}},
+		},
+		// v1.56.0 vectors: a held answer names the check that made it hold.
+		{
+			"advance: held_firmware_busy, check request_dropped",
+			`{"action": "advance", "track": "fast", "outcome": "held", "reason": "held_firmware_busy", "drift": false, "reinstall_entries": 0, "from_version": "26.7.3", "to_version": "26.7.3", "target_version": "26.7.5", "pinned_version": "26.7.3", "check": "request_dropped"}`,
+			FirmwareTrackResult{Action: "advance", Track: "fast", Outcome: "held", Reason: "held_firmware_busy", FromVersion: "26.7.3", ToVersion: "26.7.3", TargetVersion: "26.7.5", PinnedVersion: "26.7.3", Check: "request_dropped"},
+		},
+		{
+			"major: held_insufficient_space, check ran_out_of_space",
+			`{"action": "advance", "track": "fast", "outcome": "held", "reason": "held_insufficient_space", "drift": false, "reinstall_entries": 0, "from_version": "26.1.11_10", "to_version": "26.1.11_10", "target_version": "26.7", "pinned_version": "26.1.11_10", "kind": "major", "notes": ["boot_environment_made"], "check": "ran_out_of_space"}`,
+			FirmwareTrackResult{Action: "advance", Track: "fast", Outcome: "held", Reason: "held_insufficient_space", FromVersion: "26.1.11_10", ToVersion: "26.1.11_10", TargetVersion: "26.7", PinnedVersion: "26.1.11_10", Kind: "major", Notes: []string{"boot_environment_made"}, Check: "ran_out_of_space"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

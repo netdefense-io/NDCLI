@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -802,6 +803,43 @@ func TestFormatTaskRendersTheFirmwareTrackResult(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A held answer that names its check shows it in every format; one that does
+// not renders exactly as before (the tests above, unchanged, hold that).
+func TestFormatTaskRendersTheCheckOfAHold(t *testing.T) {
+	const heldWithCheck = `{"action":"advance","track":"fast","outcome":"held","reason":"held_firmware_busy","drift":false,` +
+		`"reinstall_entries":0,"from_version":"26.7.3","to_version":"26.7.3","target_version":"26.7.5","pinned_version":"26.7.3",` +
+		`"check":"request_dropped"}`
+	for _, format := range []string{"table", "simple", "detailed"} {
+		out := render(t, format, "FormatTask", firmwareTrackTask(heldWithCheck))
+		mustContain(t, format, out, "Check:", models.FirmwareCheckText("request_dropped")+" (request_dropped)")
+		if strings.Contains(render(t, format, "FormatTask", firmwareTrackTask(advanceHeld)), "Check:") {
+			t.Errorf("%s: a result without check shows a Check line", format)
+		}
+	}
+	out := render(t, "json", "FormatTask", firmwareTrackTask(heldWithCheck))
+	var doc struct {
+		Result map[string]interface{} `json:"firmware_track_result"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil || doc.Result["check"] != "request_dropped" {
+		t.Errorf("json firmware_track_result.check = %v (%v), want request_dropped", doc.Result["check"], err)
+	}
+	if out := render(t, "json", "FormatTask", firmwareTrackTask(advanceHeld)); strings.Contains(out, `"check"`) {
+		t.Errorf("json of a result without check carries the key:\n%s", out)
+	}
+
+	r := models.ParseFirmwareTrackResult(heldWithCheck)
+	lines := firmwareTrackResultLines(r)
+	reason := slices.Index(lines, "Reason:    another firmware operation was running (held_firmware_busy)")
+	if reason < 0 || reason+1 >= len(lines) || lines[reason+1] != "Check:     "+models.FirmwareCheckText("request_dropped")+" (request_dropped)" {
+		t.Errorf("the Check line should follow the Reason line:\n%s", strings.Join(lines, "\n"))
+	}
+	// A label this build does not know shows as itself.
+	r.Check = "from_the_future"
+	if got := strings.Join(firmwareTrackResultLines(r), "\n"); !strings.Contains(got, "Check:     from_the_future") {
+		t.Errorf("an unknown label should show as itself:\n%s", got)
+	}
 }
 
 func TestFormatTasksSummarisesFirmwareTrackResults(t *testing.T) {

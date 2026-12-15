@@ -58,14 +58,22 @@ var firmwareReasonGuide = func() string {
 	return strings.Join(parts, "; ")
 }()
 
-// The notes tokens of a major upgrade's answer, a device row's blocked_by and
-// boot_environment.last, and the board's states and blocked_reason, each with
-// its meaning, for the descriptions of the tools that return them.
+// The notes tokens and check labels of a track step's answer, a device row's
+// blocked_by and boot_environment.last, and the board's states and
+// blocked_reason, each with its meaning, for the descriptions of the tools that
+// return them.
 var (
 	firmwareNoteGuide = func() string {
 		parts := make([]string, 0, len(models.FirmwareNotes))
 		for _, token := range models.FirmwareNotes {
 			parts = append(parts, fmt.Sprintf("%s (%s)", token, models.FirmwareNoteText(token)))
+		}
+		return strings.Join(parts, "; ")
+	}()
+	firmwareCheckGuide = func() string {
+		parts := make([]string, 0, len(models.FirmwareChecks))
+		for _, label := range models.FirmwareChecks {
+			parts = append(parts, fmt.Sprintf("%s (%s)", label, models.FirmwareCheckText(label)))
 		}
 		return strings.Join(parts, "; ")
 	}()

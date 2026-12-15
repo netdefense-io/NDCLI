@@ -69,6 +69,8 @@ var firmwareTrackResultGuide = "A FIRMWARE_TRACK task is a step of a firmware tr
 	"(the move to the next OPNsense series) also has kind \"major\" on every answer from the moment the agent decided " +
 	"to run it, a hold included, with target_version the series, and notes, what the agent found on the way, each one of: " +
 	firmwareNoteGuide + ". " +
+	"A held answer may also have check, the check that made it hold, when the agent named one; absent otherwise. " +
+	"Each label goes with one reason: " + firmwareCheckGuide + ". " +
 	"A task that is still pending or that failed carries a plain-text message instead."
 
 // registerTaskTools registers task management tools.

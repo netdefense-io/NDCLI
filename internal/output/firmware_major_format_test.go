@@ -462,7 +462,7 @@ func TestFormatTaskRendersTheMajorUpgradeResult(t *testing.T) {
 				"a package from outside OPNsense and NetDefense is installed on the device",
 			)
 			held := render(t, format, "FormatTask", firmwareTrackTask(majorHeld))
-			mustContain(t, format+" held", held, "the device has too little free disk space for the major upgrade (held_insufficient_space)",
+			mustContain(t, format+" held", held, "the device has too little free disk space for the major upgrade, or its first stage ran out of it; the installed versions were not changed (held_insufficient_space)",
 				"major upgrade to the 26.7 series", "no boot environment was made: the device's setting is off")
 		})
 	}
@@ -483,7 +483,7 @@ func TestFormatTaskRendersTheMajorUpgradeResult(t *testing.T) {
 		held := firmwareTrackTask(majorHeld)
 		held.ID = "bbbbbbbb2222"
 		mustContain(t, "held", render(t, "table", "FormatTasks", models.TaskList{Tasks: []models.Task{*held}, Total: 1}),
-			"advance held 26.1.11_10 (unchanged) — the device has too little free disk space for the major upgrade (major upgrade)")
+			"advance held 26.1.11_10 (unchanged) — the device has too little free disk space for the major upgrade, or its first stage ran out of it; the installed versions were not changed (major upgrade)")
 	})
 	t.Run("an escape sequence in a note or the kind never reaches the terminal", func(t *testing.T) {
 		const esc = `\u001b`

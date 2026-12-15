@@ -203,10 +203,10 @@ var firmwareReasonText = map[string]string{
 	"held_reboot_pending":         "a reboot is pending on the device",
 	"held_test_mode":              "the agent is in test mode and does not move firmware",
 	"held_late_dispatch":          "the step reached the device with less time left than the update needs",
-	"held_insufficient_space":     "the device has too little free disk space for the major upgrade",
+	"held_insufficient_space":     "the device has too little free disk space for the major upgrade, or its first stage ran out of it; the installed versions were not changed",
 	"held_ha_member":              "the device is a member of an HA pair, and a major upgrade is held for one",
 	"held_agent_abi_unavailable":  "no usable NetDefense repository for the new FreeBSD version (the url is not ABI-nested, the host is unreachable, or the tree is missing)",
-	"held_upgrade_aborted":        "a major upgrade attempt aborted before it changed the device, or the agent is waiting before trying again",
+	"held_upgrade_aborted":        "the first stage of the major upgrade aborted, or the device restarted before it completed; the installed versions were not changed, and after two such aborts the agent waits before trying again",
 	"held_revision_mismatch":      "the release folder changed again after it was approved; the device holds until the new revision is approved",
 	"applied":                     "the update was applied",
 	"enrolled":                    "pinned at the installed release",
@@ -273,6 +273,110 @@ func FirmwareNoteText(token string) string {
 // shows both leaves these tokens out of the warnings.
 func FirmwareNoteIsBootEnvironment(token string) bool {
 	return strings.HasPrefix(token, "boot_environment_")
+}
+
+// FirmwareChecks is the closed set of labels a held answer may name as the
+// check that made it hold, in the order of NDDataModels v1.56.0's
+// FIRMWARE_TRACK_CHECKS. Only the holds with more than one cause take one, and
+// each label goes with one hold reason; an agent that cannot tell, or predates
+// the key, leaves it out.
+var FirmwareChecks = []string{
+	// held_check_failed
+	"api_not_configured", "record_unreadable", "record_missing", "record_write_failed",
+	"settings_unreadable", "installed_release_unreadable", "repository_unreadable", "mirror_unreachable",
+	"flavour_write_failed", "firmware_check_failed", "firmware_check_unusable", "catalog_unreadable",
+	"plan_not_in_catalog", "ha_state_unreadable", "upgrade_state_unreadable", "agent_repository_unreadable",
+	"disk_space_unreadable", "progress_log_unreadable", "update_request_error", "update_request_refused",
+	"update_not_settled", "internal_error",
+	// held_release_folder_missing
+	"folder_missing", "release_not_completed",
+	// held_firmware_busy
+	"other_task_running", "backend_busy", "earlier_update_pending", "request_dropped", "no_time_to_retry", "no_time_left",
+	// held_unexpected_plan
+	"mirror_series_mismatch", "abi_mismatch", "release_beyond_installed", "packages_added_or_removed",
+	"sets_inconsistent", "plan_release_unreadable", "release_not_above_installed", "release_beyond_target",
+	"other_series_offered", "upgrade_sets_unexpected", "changes_besides_upgrade", "no_hop",
+	"reboot_not_allowed", "not_at_hop_start", "installed_release_changed", "upgrade_incomplete",
+	// held_reboot_pending
+	"sets_pending", "upgrade_marker", "upgrade_staged",
+	// held_late_dispatch
+	"dispatched_late", "time_used_up",
+	// held_insufficient_space
+	"cache_space", "root_space", "ran_out_of_space",
+	// held_upgrade_aborted
+	"backed_off", "upgrade_aborted",
+}
+
+// firmwareCheckText holds the same phrases as NDWeb's FIRMWARE_CHECK_LABELS, so
+// both clients name a check alike; only the first letter is lowered, since the
+// phrase is shown inline. A phrase names the check and never promises that a
+// device a requested update reached was left untouched.
+var firmwareCheckText = map[string]string{
+	"api_not_configured":           "no OPNsense API access for the agent",
+	"record_unreadable":            "could not read the agent's firmware record",
+	"record_missing":               "the agent's firmware record is missing",
+	"record_write_failed":          "could not save the agent's firmware record",
+	"settings_unreadable":          "could not read the firmware settings",
+	"installed_release_unreadable": "could not read the installed release",
+	"repository_unreadable":        "could not read the device's repository settings",
+	"mirror_unreachable":           "could not reach the mirror",
+	"flavour_write_failed":         "could not set the pin",
+	"firmware_check_failed":        "the firmware check failed",
+	"firmware_check_unusable":      "the firmware check gave no usable result",
+	"catalog_unreadable":           "could not read the release catalog",
+	"plan_not_in_catalog":          "the update plan does not match the release catalog",
+	"ha_state_unreadable":          "could not read the high-availability state",
+	"upgrade_state_unreadable":     "could not read the state of an earlier upgrade",
+	"agent_repository_unreadable":  "could not check NetDefense's package repository",
+	"disk_space_unreadable":        "could not read the free disk space",
+	"progress_log_unreadable":      "could not read the firmware progress log",
+	"update_request_error":         "the update request failed",
+	"update_request_refused":       "OPNsense refused the update request",
+	"update_not_settled":           "could not confirm the update after the task was interrupted",
+	"internal_error":               "internal agent error",
+	"folder_missing":               "the release folder is not on the device's mirror",
+	"release_not_completed":        "could not restore the original firmware setting or clear the record",
+	"other_task_running":           "another firmware task was running",
+	"backend_busy":                 "OPNsense's firmware service was busy",
+	"earlier_update_pending":       "an earlier update is not settled yet",
+	"request_dropped":              "OPNsense dropped the update request; nothing was installed",
+	"no_time_to_retry":             "OPNsense dropped the update request; no time left to retry",
+	"no_time_left":                 "the step arrived with no time left",
+	"mirror_series_mismatch":       "the mirror is for another series",
+	"abi_mismatch":                 "the firmware check ran for another FreeBSD version",
+	"release_beyond_installed":     "the update plan goes past the installed release",
+	"packages_added_or_removed":    "the update plan adds or removes packages",
+	"sets_inconsistent":            "the base and kernel sets do not match",
+	"plan_release_unreadable":      "the update plan names an unknown release",
+	"release_not_above_installed":  "the update plan is not above the installed release",
+	"release_beyond_target":        "the update plan goes past the track release",
+	"other_series_offered":         "the firmware check offers another series",
+	"upgrade_sets_unexpected":      "the series upgrade offers unexpected sets",
+	"changes_besides_upgrade":      "the update plan has other changes beside the series upgrade",
+	"no_hop":                       "no series upgrade from this series",
+	"reboot_not_allowed":           "the series upgrade needs a reboot, which is turned off",
+	"not_at_hop_start":             "the device is not on the series the upgrade starts from",
+	"installed_release_changed":    "the installed release changed during the step",
+	"upgrade_incomplete":           "an earlier series upgrade is incomplete",
+	"sets_pending":                 "base or kernel is pending and needs a reboot",
+	"upgrade_marker":               "earlier upgrade pending a reboot",
+	"upgrade_staged":               "the series upgrade waits for a reboot",
+	"dispatched_late":              "the step arrived with too little time left",
+	"time_used_up":                 "waiting used up the time the series upgrade needs",
+	"cache_space":                  "not enough free space for the update cache",
+	"root_space":                   "not enough free space on the root filesystem",
+	"ran_out_of_space":             "the first stage of the series upgrade ran out of disk space",
+	"backed_off":                   "two aborted attempts in a row",
+	"upgrade_aborted":              "the first stage of the series upgrade did not complete",
+}
+
+// FirmwareCheckText is the plain-English sentence for a check label, or the
+// label itself when this build does not know it.
+func FirmwareCheckText(label string) string {
+	if text, ok := firmwareCheckText[label]; ok {
+		return text
+	}
+	return label
 }
 
 // Approval sources of a major upgrade on the board (FirmwareMajorEntry.ApprovalSource),
@@ -1000,6 +1104,9 @@ type FirmwareTrackResult struct {
 	// Notes are what the agent found on the way (see FirmwareNotes), valid only
 	// with Kind.
 	Notes []string `json:"notes,omitempty"`
+	// Check names the check that made a hold (see FirmwareChecks); absent when
+	// the agent could not tell, or predates it.
+	Check string `json:"check,omitempty"`
 }
 
 // IsMajor reports whether the result answers a major upgrade.

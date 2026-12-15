@@ -1454,6 +1454,30 @@ func TestFirmwareMajorToolDescriptions(t *testing.T) {
 		"moving them to unmanaged (track=unmanaged) still works on a plan without firmware tracks while the organization has a firmware configuration, so the configuration can be wound down.")
 }
 
+func TestTaskToolsCarryTheCheckOfAHold(t *testing.T) {
+	describe := func(result string) map[string]interface{} {
+		message, _ := json.Marshal(result)
+		body := `{"task":"abcd1234","type":"FIRMWARE_TRACK","status":"COMPLETED","device_uuid":"u","device_name":"fw-a","organization":"acme","message":` + string(message) + `}`
+		cs, _ := firmwareClient(t, http.StatusOK, body)
+		resp := callTool(t, cs, "ndcli.task.describe", `{"task":"abcd1234"}`)
+		return resp.Data.(map[string]interface{})["task"].(map[string]interface{})["firmware_track_result"].(map[string]interface{})
+	}
+	const held = `{"action":"advance","track":"fast","outcome":"held","reason":"held_firmware_busy","drift":false,"reinstall_entries":0,` +
+		`"from_version":"26.7.3","to_version":"26.7.3","target_version":"26.7.5","pinned_version":"26.7.3"`
+	if got := describe(held + `,"check":"request_dropped"}`); got["check"] != "request_dropped" {
+		t.Errorf("firmware_track_result.check = %v, want request_dropped", got["check"])
+	}
+	if got := describe(held + `}`); got["check"] != nil {
+		t.Errorf("a result without check must have no check key: %v", got)
+	}
+	d := toolDefinitions(t)["ndcli.task.describe"].Description
+	for _, label := range models.FirmwareChecks {
+		if !strings.Contains(d, label+" ("+models.FirmwareCheckText(label)+")") {
+			t.Errorf("ndcli.task.describe does not explain the check %q", label)
+		}
+	}
+}
+
 func TestTaskToolsCarryTheMajorResultKindAndNotes(t *testing.T) {
 	const result = `{"action":"advance","track":"fast","outcome":"success","reason":"applied","drift":false,"reinstall_entries":0,` +
 		`"from_version":"26.1.11_10","to_version":"26.7.1_1","target_version":"26.7","pinned_version":"26.7.1_1","kind":"major",` +
