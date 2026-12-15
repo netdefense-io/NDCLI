@@ -47,7 +47,7 @@ func (s *Service) SoftwarePolicyList(ctx context.Context, org string, opts Softw
 		params["sort_by"] = opts.SortBy
 	}
 
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/software-policies", org), params)
+	resp, err := s.api.Get(ctx, OrgPath(org, "software-policies"), params)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -68,7 +68,7 @@ func (s *Service) SoftwarePolicyGet(ctx context.Context, org, name string) (*mod
 	if name == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "software policy name is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/software-policies/%s", org, name), nil)
+	resp, err := s.api.Get(ctx, OrgPath(org, "software-policies", name), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -97,7 +97,7 @@ func (s *Service) SoftwarePolicyCreate(ctx context.Context, org string, opts Sof
 		"name":    opts.Name,
 		"content": opts.Content,
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/software-policies", org), payload)
+	resp, err := s.api.Post(ctx, OrgPath(org, "software-policies"), payload)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -121,7 +121,7 @@ func (s *Service) SoftwarePolicyUpdateContent(ctx context.Context, org, name, co
 	if name == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "software policy name is required"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/software-policies/%s/content", org, name), map[string]string{"content": content})
+	resp, err := s.api.Put(ctx, OrgPath(org, "software-policies", name, "content"), map[string]string{"content": content})
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -147,7 +147,7 @@ func (s *Service) SoftwarePolicyRename(ctx context.Context, org, name, newName s
 	if name == "" || newName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "software policy name and new name are required"}
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/software-policies/%s/rename", org, name), map[string]string{"new_name": newName})
+	resp, err := s.api.Post(ctx, OrgPath(org, "software-policies", name, "rename"), map[string]string{"new_name": newName})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -162,7 +162,7 @@ func (s *Service) SoftwarePolicyDelete(ctx context.Context, org, name string) er
 	if name == "" {
 		return &Error{Code: CodeInvalidInput, Message: "software policy name is required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/software-policies/%s", org, name))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "software-policies", name))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -422,7 +422,7 @@ func (s *Service) TemplateAddSoftwarePolicy(ctx context.Context, org, templateNa
 		return &Error{Code: CodeInvalidInput, Message: "template name and software policy name are required"}
 	}
 	resp, err := s.api.Post(ctx,
-		fmt.Sprintf("/api/v1/organizations/%s/templates/%s/software-policies", org, templateName),
+		OrgPath(org, "templates", templateName, "software-policies"),
 		map[string]string{"software_policy_name": policyName})
 	if err != nil {
 		return wrapAPI("%v", err)
@@ -439,7 +439,7 @@ func (s *Service) TemplateRemoveSoftwarePolicy(ctx context.Context, org, templat
 		return &Error{Code: CodeInvalidInput, Message: "template name and software policy name are required"}
 	}
 	resp, err := s.api.Delete(ctx,
-		fmt.Sprintf("/api/v1/organizations/%s/templates/%s/software-policies/%s", org, templateName, policyName))
+		OrgPath(org, "templates", templateName, "software-policies", policyName))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}

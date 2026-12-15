@@ -80,7 +80,7 @@ func (s *Service) OrgGet(ctx context.Context, name string) (*models.Organization
 	if name == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "organization name is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s", name), nil)
+	resp, err := s.api.Get(ctx, OrgPath(name), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -161,7 +161,7 @@ func (s *Service) OrgQuota(ctx context.Context, name string) (*models.OrgQuota, 
 	if name == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "organization name is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/quota", name), nil)
+	resp, err := s.api.Get(ctx, OrgPath(name, "quota"), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -180,7 +180,7 @@ func (s *Service) OrgSetDefaultOU(ctx context.Context, org, ouName string) error
 	if ouName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "ou name is required"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/default-ou", org), map[string]string{"ou_name": ouName})
+	resp, err := s.api.Put(ctx, OrgPath(org, "default-ou"), map[string]string{"ou_name": ouName})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -219,7 +219,7 @@ func (s *Service) OrgInviteSend(ctx context.Context, org, email, role string) er
 		return err
 	}
 	payload := map[string]string{"email": email, "role": normalized}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/invites", org), payload)
+	resp, err := s.api.Post(ctx, OrgPath(org, "invites"), payload)
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -248,7 +248,7 @@ func (s *Service) OrgInviteAccept(ctx context.Context, orgName string) error {
 	if orgName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "organization name is required"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/invites/accept", orgName), nil)
+	resp, err := s.api.Put(ctx, OrgPath(orgName, "invites", "accept"), nil)
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -263,7 +263,7 @@ func (s *Service) OrgInviteDecline(ctx context.Context, orgName string) error {
 	if orgName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "organization name is required"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/invites/decline", orgName), nil)
+	resp, err := s.api.Put(ctx, OrgPath(orgName, "invites", "decline"), nil)
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -278,7 +278,7 @@ func (s *Service) OrgInviteRevoke(ctx context.Context, org, email string) error 
 	if org == "" || email == "" {
 		return &Error{Code: CodeInvalidInput, Message: "organization and email are required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/invites/%s", org, email))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "invites", email))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -311,7 +311,7 @@ func (s *Service) OrgAccountList(ctx context.Context, org string) (*OrgAccountLi
 			"page":      strconv.Itoa(page),
 			"page_size": strconv.Itoa(orgAccountPageSize),
 		}
-		resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/accounts", org), params)
+		resp, err := s.api.Get(ctx, OrgPath(org, "accounts"), params)
 		if err != nil {
 			return nil, wrapAPI("%v", err)
 		}
@@ -337,7 +337,7 @@ func (s *Service) OrgAccountDisable(ctx context.Context, org, email string, remo
 	if org == "" || email == "" {
 		return &Error{Code: CodeInvalidInput, Message: "organization and email are required"}
 	}
-	endpoint := fmt.Sprintf("/api/v1/organizations/%s/accounts/%s/disable", org, email)
+	endpoint := OrgPath(org, "accounts", email, "disable")
 	if remove {
 		endpoint += "?remove=true"
 	}
@@ -356,7 +356,7 @@ func (s *Service) OrgAccountEnable(ctx context.Context, org, email string) error
 	if org == "" || email == "" {
 		return &Error{Code: CodeInvalidInput, Message: "organization and email are required"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/accounts/%s/enable", org, email), nil)
+	resp, err := s.api.Put(ctx, OrgPath(org, "accounts", email, "enable"), nil)
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -376,7 +376,7 @@ func (s *Service) OrgAccountSetRole(ctx context.Context, org, email, role string
 	if err != nil {
 		return err
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/accounts/%s/role", org, email), map[string]string{"role": normalized})
+	resp, err := s.api.Put(ctx, OrgPath(org, "accounts", email, "role"), map[string]string{"role": normalized})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}

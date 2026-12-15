@@ -26,3 +26,18 @@ func DeleteBlockers(err error) (blocked DeleteBlocked, ok bool) {
 		Count:   max(apiErr.BlockingCount, len(apiErr.BlockingResources)),
 	}, true
 }
+
+// ScheduleHeldByTracks reads err as a schedule delete NDManager refused with
+// 409 FIRMWARE_SPEC_MANAGED because firmware tracks run their update windows
+// on it. ok is false for any other error.
+func ScheduleHeldByTracks(err error) (blocked DeleteBlocked, ok bool) {
+	var apiErr *api.APIError
+	if !errors.As(err, &apiErr) || apiErr.Code != apiCodeFirmwareSpecManaged {
+		return DeleteBlocked{}, false
+	}
+	tracks := firmwareTracksNamedBy(err)
+	if len(tracks) == 0 {
+		return DeleteBlocked{}, false
+	}
+	return DeleteBlocked{Message: apiErr.Message, Names: tracks, Count: len(tracks)}, true
+}

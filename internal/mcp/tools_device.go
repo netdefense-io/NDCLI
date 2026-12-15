@@ -532,7 +532,7 @@ func (s *Server) handleDeviceSnippets(ctx context.Context, req *mcp.CallToolRequ
 	ouTemplates := make(map[string][]string)
 
 	for _, ouName := range device.OrganizationalUnits {
-		resp, err := s.apiClient.Get(apiCtx, fmt.Sprintf("/api/v1/organizations/%s/ous/%s", org, ouName), nil)
+		resp, err := s.apiClient.Get(apiCtx, service.OrgPath(org, "ous", ouName), nil)
 		if err != nil {
 			continue
 		}
@@ -547,7 +547,7 @@ func (s *Server) handleDeviceSnippets(ctx context.Context, req *mcp.CallToolRequ
 		ouTemplates[ouName] = templateNames
 
 		for _, tmpl := range ou.Templates {
-			resp, err := s.apiClient.Get(apiCtx, fmt.Sprintf("/api/v1/organizations/%s/templates/%s", org, tmpl.Name), nil)
+			resp, err := s.apiClient.Get(apiCtx, service.OrgPath(org, "templates", tmpl.Name), nil)
 			if err != nil {
 				continue
 			}

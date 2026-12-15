@@ -69,7 +69,7 @@ func (s *Service) TemplateList(ctx context.Context, org string, opts TemplateLis
 		params[f[1]] = parsed
 	}
 
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/templates", org), params)
+	resp, err := s.api.Get(ctx, OrgPath(org, "templates"), params)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -90,7 +90,7 @@ func (s *Service) TemplateGet(ctx context.Context, org, name string) (*models.Te
 	if name == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "template name is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/templates/%s", org, name), nil)
+	resp, err := s.api.Get(ctx, OrgPath(org, "templates", name), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -136,7 +136,7 @@ func (s *Service) TemplateCreate(ctx context.Context, org string, opts TemplateC
 	if position != "" {
 		payload["position"] = position
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/templates", org), payload)
+	resp, err := s.api.Post(ctx, OrgPath(org, "templates"), payload)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -174,7 +174,7 @@ func (s *Service) TemplateUpdate(ctx context.Context, org, name string, opts Tem
 
 	current := name
 	if opts.NewName != "" {
-		resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/templates/%s/rename", org, current), map[string]string{"new_name": opts.NewName})
+		resp, err := s.api.Put(ctx, OrgPath(org, "templates", current, "rename"), map[string]string{"new_name": opts.NewName})
 		if err != nil {
 			return current, wrapAPI("%v", err)
 		}
@@ -192,7 +192,7 @@ func (s *Service) TemplateUpdate(ctx context.Context, org, name string, opts Tem
 		if position != "" {
 			payload["position"] = position
 		}
-		resp, err := s.api.Patch(ctx, fmt.Sprintf("/api/v1/organizations/%s/templates/%s", org, current), payload)
+		resp, err := s.api.Patch(ctx, OrgPath(org, "templates", current), payload)
 		if err != nil {
 			return current, wrapAPI("%v", err)
 		}
@@ -209,7 +209,7 @@ func (s *Service) TemplateDelete(ctx context.Context, org, name string) error {
 	if name == "" {
 		return &Error{Code: CodeInvalidInput, Message: "template name is required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/templates/%s", org, name))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "templates", name))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -224,7 +224,7 @@ func (s *Service) TemplateAddSnippet(ctx context.Context, org, templateName, sni
 	if templateName == "" || snippetName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "template and snippet names are required"}
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/templates/%s/snippets", org, templateName), map[string]string{"snippet_name": snippetName})
+	resp, err := s.api.Post(ctx, OrgPath(org, "templates", templateName, "snippets"), map[string]string{"snippet_name": snippetName})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -239,7 +239,7 @@ func (s *Service) TemplateRemoveSnippet(ctx context.Context, org, templateName, 
 	if templateName == "" || snippetName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "template and snippet names are required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/templates/%s/snippets/%s", org, templateName, snippetName))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "templates", templateName, "snippets", snippetName))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}

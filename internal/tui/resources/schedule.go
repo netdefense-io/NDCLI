@@ -91,7 +91,7 @@ func (scheduleResource) Execute(ctx context.Context, svc *service.Service, org, 
 		return "disabled " + id, nil
 	case "x":
 		if err := svc.ScheduleDelete(ctx, org, id); err != nil {
-			return "", err
+			return "", scheduleDeleteRefusal(err)
 		}
 		return "deleted " + id, nil
 	}

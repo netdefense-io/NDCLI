@@ -129,12 +129,6 @@ func (s *Service) ConnectPreflight(ctx context.Context, org, deviceName string) 
 	}
 }
 
-// DevicePath is /api/v1/organizations/{org}/devices/{device}/{leaf}, with the
-// organization and device names path-escaped: both are user input.
-func DevicePath(org, device, leaf string) string {
-	return "/api/v1/organizations/" + url.PathEscape(org) + "/devices/" + url.PathEscape(device) + "/" + leaf
-}
-
 // checkPathNames refuses a name that path-escaping leaves a dot segment, which
 // a server or proxy on the way may resolve as one.
 func checkPathNames(names ...string) error {
@@ -365,7 +359,7 @@ func (s *Service) awaitDirect(ctx context.Context, deviceName string, info *mode
 		wait = directPollInterval
 
 		var status models.ConnectStatusResponse
-		resp, pollErr := s.api.Get(ctx, fmt.Sprintf("/api/v1/tasks/%s/connect-status", opened.task), nil)
+		resp, pollErr := s.api.Get(ctx, "/api/v1/tasks/"+url.PathEscape(opened.task)+"/connect-status", nil)
 		if pollErr == nil {
 			pollErr = api.ParseResponse(resp, &status)
 			if pollErr != nil && !api.IsAPIError(pollErr) {

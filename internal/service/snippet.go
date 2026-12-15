@@ -81,7 +81,7 @@ func (s *Service) SnippetList(ctx context.Context, org string, opts SnippetListO
 		params[f[1]] = parsed
 	}
 
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/snippets", org), params)
+	resp, err := s.api.Get(ctx, OrgPath(org, "snippets"), params)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -102,7 +102,7 @@ func (s *Service) SnippetGet(ctx context.Context, org, name string) (*models.Sni
 	if name == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "snippet name is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/snippets/%s", org, name), nil)
+	resp, err := s.api.Get(ctx, OrgPath(org, "snippets", name), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -142,7 +142,7 @@ func (s *Service) SnippetCreate(ctx context.Context, org string, opts SnippetCre
 		"content":  opts.Content,
 		"priority": priority,
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/snippets", org), payload)
+	resp, err := s.api.Post(ctx, OrgPath(org, "snippets"), payload)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -158,7 +158,7 @@ func (s *Service) SnippetUpdateContent(ctx context.Context, org, name, content s
 	if name == "" {
 		return &Error{Code: CodeInvalidInput, Message: "snippet name is required"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/snippets/%s/content", org, name), map[string]string{"content": content})
+	resp, err := s.api.Put(ctx, OrgPath(org, "snippets", name, "content"), map[string]string{"content": content})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -173,7 +173,7 @@ func (s *Service) SnippetRename(ctx context.Context, org, name, newName string) 
 	if name == "" || newName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "snippet name and new name are required"}
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/snippets/%s/rename", org, name), map[string]string{"new_name": newName})
+	resp, err := s.api.Post(ctx, OrgPath(org, "snippets", name, "rename"), map[string]string{"new_name": newName})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -191,7 +191,7 @@ func (s *Service) SnippetSetPriority(ctx context.Context, org, name string, prio
 	if priority < 1 || priority > 60000 {
 		return &Error{Code: CodeInvalidInput, Message: "priority must be between 1 and 60000"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/snippets/%s/priority", org, name), map[string]int{"priority": priority})
+	resp, err := s.api.Put(ctx, OrgPath(org, "snippets", name, "priority"), map[string]int{"priority": priority})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -206,7 +206,7 @@ func (s *Service) SnippetDelete(ctx context.Context, org, name string) error {
 	if name == "" {
 		return &Error{Code: CodeInvalidInput, Message: "snippet name is required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/snippets/%s", org, name))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "snippets", name))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -386,7 +386,7 @@ func (s *Service) SnippetPull(ctx context.Context, org, deviceName string, opts 
 	if opts.Overwrite {
 		q.Set("overwrite", "true")
 	}
-	endpoint := fmt.Sprintf("/api/v1/organizations/%s/devices/%s/pull?%s", org, deviceName, q.Encode())
+	endpoint := DevicePath(org, deviceName, "pull") + "?" + q.Encode()
 
 	resp, err := s.api.Post(ctx, endpoint, nil)
 	if err != nil {

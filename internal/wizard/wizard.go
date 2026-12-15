@@ -3,6 +3,7 @@ package wizard
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -325,7 +326,7 @@ func (w *Wizard) handlePendingInvites(ctx context.Context, authMe *models.AuthMe
 		fmt.Println()
 
 		if PromptYesNo(fmt.Sprintf("Accept invitation to '%s'?", inv.Organization), true) {
-			_, err := w.apiClient.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/invites/accept", inv.Organization), nil)
+			_, err := w.apiClient.Put(ctx, "/api/v1/organizations/"+url.PathEscape(inv.Organization)+"/invites/accept", nil)
 			if err != nil {
 				ShowError(fmt.Sprintf("Failed to accept invitation: %v", err))
 			} else {
@@ -403,7 +404,7 @@ func (w *Wizard) fetchRegistrationToken(ctx context.Context) {
 		return
 	}
 
-	resp, err := w.apiClient.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s", w.defaultOrg), nil)
+	resp, err := w.apiClient.Get(ctx, "/api/v1/organizations/"+url.PathEscape(w.defaultOrg), nil)
 	if err != nil {
 		return
 	}

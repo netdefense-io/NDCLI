@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 
 	"github.com/netdefense-io/NDCLI/internal/api"
@@ -13,7 +12,7 @@ import (
 // BackupConfigGet returns the org's backup configuration. A 404 is preserved
 // so callers can use errors.As to detect "no config yet".
 func (s *Service) BackupConfigGet(ctx context.Context, org string) (*models.BackupConfig, error) {
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/backup-config", org), nil)
+	resp, err := s.api.Get(ctx, OrgPath(org, "backup-config"), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -77,7 +76,7 @@ func (s *Service) BackupConfigCreate(ctx context.Context, org string, opts Backu
 	if opts.S3Folder != "" {
 		payload["s3_prefix"] = opts.S3Folder
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/backup-config", org), payload)
+	resp, err := s.api.Post(ctx, OrgPath(org, "backup-config"), payload)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -126,7 +125,7 @@ func (s *Service) BackupConfigUpdate(ctx context.Context, org string, opts Backu
 	if len(payload) == 0 {
 		return nil, &Error{Code: CodeInvalidInput, Message: "no update fields provided"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/backup-config", org), payload)
+	resp, err := s.api.Put(ctx, OrgPath(org, "backup-config"), payload)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -156,7 +155,7 @@ func (s *Service) BackupConfigSetSchedule(ctx context.Context, org, scheduleName
 	if org == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "organization is required"}
 	}
-	endpoint := fmt.Sprintf("/api/v1/organizations/%s/backup-config/schedule", org)
+	endpoint := OrgPath(org, "backup-config", "schedule")
 
 	var body map[string]interface{}
 	if scheduleName != "" {
@@ -187,7 +186,7 @@ func (s *Service) BackupConfigSetSchedule(ctx context.Context, org, scheduleName
 // BackupConfigDelete removes the backup configuration. This implicitly
 // disables backup for every device in the org.
 func (s *Service) BackupConfigDelete(ctx context.Context, org string) error {
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/backup-config", org))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "backup-config"))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -203,7 +202,7 @@ func (s *Service) BackupConfigSetStatus(ctx context.Context, org string, enabled
 	if enabled {
 		status = "ENABLED"
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/backup-config/status", org), map[string]string{"status": status})
+	resp, err := s.api.Put(ctx, OrgPath(org, "backup-config", "status"), map[string]string{"status": status})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -216,7 +215,7 @@ func (s *Service) BackupConfigSetStatus(ctx context.Context, org string, enabled
 // BackupConfigTest runs an S3 connection test against the configured
 // endpoint/credentials.
 func (s *Service) BackupConfigTest(ctx context.Context, org string) (*models.BackupConfigTestResponse, error) {
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/backup-config/test", org), nil)
+	resp, err := s.api.Post(ctx, OrgPath(org, "backup-config", "test"), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -265,7 +264,7 @@ func (s *Service) BackupStatusList(ctx context.Context, org string, opts BackupS
 	if opts.Status != "" {
 		params["status"] = opts.Status
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/backups", org), params)
+	resp, err := s.api.Get(ctx, OrgPath(org, "backups"), params)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -287,7 +286,7 @@ func (s *Service) BackupStatusGet(ctx context.Context, org, deviceName string) (
 	if deviceName == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "device name is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/backup", org, deviceName), nil)
+	resp, err := s.api.Get(ctx, OrgPath(org, "devices", deviceName, "backup"), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -303,7 +302,7 @@ func (s *Service) BackupSetEnabled(ctx context.Context, org, deviceName string, 
 	if deviceName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "device name is required"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/backup", org, deviceName), map[string]bool{"enabled": enabled})
+	resp, err := s.api.Put(ctx, OrgPath(org, "devices", deviceName, "backup"), map[string]bool{"enabled": enabled})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -325,7 +324,7 @@ func (s *Service) BackupEncryptionKeySet(ctx context.Context, org, deviceName, k
 	if key == "" {
 		return &Error{Code: CodeInvalidInput, Message: "encryption key cannot be empty"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/backup/encryption-key", org, deviceName), map[string]string{"encryption_key": key})
+	resp, err := s.api.Put(ctx, OrgPath(org, "devices", deviceName, "backup", "encryption-key"), map[string]string{"encryption_key": key})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -343,7 +342,7 @@ func (s *Service) BackupEncryptionKeyRemove(ctx context.Context, org, deviceName
 	if deviceName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "device name is required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/backup/encryption-key", org, deviceName))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "devices", deviceName, "backup", "encryption-key"))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}

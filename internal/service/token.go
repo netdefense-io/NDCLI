@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"fmt"
+	"net/url"
 
 	"github.com/netdefense-io/NDCLI/internal/api"
 	"github.com/netdefense-io/NDCLI/internal/models"
@@ -70,7 +70,7 @@ func (s *Service) TokenRevoke(ctx context.Context, name string) error {
 	if name == "" {
 		return &Error{Code: CodeInvalidInput, Message: "token name is required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/auth/tokens/%s", name))
+	resp, err := s.api.Delete(ctx, "/api/v1/auth/tokens/"+url.PathEscape(name))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}

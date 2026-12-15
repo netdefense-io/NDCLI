@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"os"
 	"reflect"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/netdefense-io/NDCLI/internal/config"
 	"github.com/netdefense-io/NDCLI/internal/models"
 	"github.com/netdefense-io/NDCLI/internal/sanitize"
+	"github.com/netdefense-io/NDCLI/internal/service"
 )
 
 // Completion list endpoints paginate, and without an explicit page size
@@ -115,7 +115,7 @@ func fetchDeviceNamesByStatus(cmd *cobra.Command, status string) ([]string, cobr
 	if status != "" {
 		params["status"] = status
 	}
-	resp, err := apiClient.Get(ctx, "/api/v1/organizations/"+org+"/devices", params)
+	resp, err := apiClient.Get(ctx, service.OrgPath(org, "devices"), params)
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -154,7 +154,7 @@ func fetchOUNames(cmd *cobra.Command) ([]string, cobra.ShellCompDirective) {
 	}
 
 	ctx := context.Background()
-	resp, err := apiClient.Get(ctx, "/api/v1/organizations/"+org+"/ous", map[string]string{"page_size": completionPageSizeMax})
+	resp, err := apiClient.Get(ctx, service.OrgPath(org, "ous"), map[string]string{"page_size": completionPageSizeMax})
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -208,7 +208,7 @@ func fetchTemplateNames(cmd *cobra.Command) ([]string, cobra.ShellCompDirective)
 	}
 
 	ctx := context.Background()
-	resp, err := apiClient.Get(ctx, "/api/v1/organizations/"+org+"/templates", map[string]string{"per_page": completionPerPageMax100})
+	resp, err := apiClient.Get(ctx, service.OrgPath(org, "templates"), map[string]string{"per_page": completionPerPageMax100})
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -317,7 +317,7 @@ func fetchSnippetNames(cmd *cobra.Command) ([]string, cobra.ShellCompDirective) 
 	}
 
 	ctx := context.Background()
-	resp, err := apiClient.Get(ctx, "/api/v1/organizations/"+org+"/snippets", map[string]string{"per_page": completionPerPageMax100})
+	resp, err := apiClient.Get(ctx, service.OrgPath(org, "snippets"), map[string]string{"per_page": completionPerPageMax100})
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -405,7 +405,7 @@ func completeOrgVariables(cmd *cobra.Command, args []string, toComplete string) 
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 
-	url := fmt.Sprintf("/api/v1/organizations/%s/variables", org)
+	url := service.OrgPath(org, "variables")
 	return fetchVariableNames(cmd, url)
 }
 
@@ -420,7 +420,7 @@ func completeOUThenVariable(cmd *cobra.Command, args []string, toComplete string
 	case 0:
 		return fetchOUNames(cmd)
 	case 1:
-		url := fmt.Sprintf("/api/v1/organizations/%s/ous/%s/variables", org, args[0])
+		url := service.OrgPath(org, "ous", args[0], "variables")
 		return fetchVariableNames(cmd, url)
 	default:
 		return nil, cobra.ShellCompDirectiveNoFileComp
@@ -438,7 +438,7 @@ func completeTemplateThenVariable(cmd *cobra.Command, args []string, toComplete 
 	case 0:
 		return fetchTemplateNames(cmd)
 	case 1:
-		url := fmt.Sprintf("/api/v1/organizations/%s/templates/%s/variables", org, args[0])
+		url := service.OrgPath(org, "templates", args[0], "variables")
 		return fetchVariableNames(cmd, url)
 	default:
 		return nil, cobra.ShellCompDirectiveNoFileComp
@@ -457,7 +457,7 @@ func fetchVpnNetworkNames(cmd *cobra.Command) ([]string, cobra.ShellCompDirectiv
 	}
 
 	ctx := context.Background()
-	resp, err := apiClient.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/vpn-networks", org), map[string]string{"per_page": completionPerPageMax500})
+	resp, err := apiClient.Get(ctx, service.OrgPath(org, "vpn-networks"), map[string]string{"per_page": completionPerPageMax500})
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -520,7 +520,7 @@ func completeVpnNetworkDeviceVariable(cmd *cobra.Command, args []string, toCompl
 	case 1:
 		return fetchDeviceNames(cmd)
 	case 2:
-		url := fmt.Sprintf("/api/v1/organizations/%s/devices/%s/variables", org, args[1])
+		url := service.OrgPath(org, "devices", args[1], "variables")
 		return fetchVariableNames(cmd, url)
 	default:
 		return nil, cobra.ShellCompDirectiveNoFileComp
@@ -545,7 +545,7 @@ func completeVpnMemberDevices(cmd *cobra.Command, args []string, toComplete stri
 	vpnName := args[0]
 
 	ctx := context.Background()
-	resp, err := apiClient.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/vpn-networks/%s/members", org, vpnName), map[string]string{"per_page": completionPerPageMax500})
+	resp, err := apiClient.Get(ctx, service.OrgPath(org, "vpn-networks", vpnName, "members"), map[string]string{"per_page": completionPerPageMax500})
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -574,7 +574,7 @@ func completeDeviceThenVariable(cmd *cobra.Command, args []string, toComplete st
 	case 0:
 		return fetchDeviceNames(cmd)
 	case 1:
-		url := fmt.Sprintf("/api/v1/organizations/%s/devices/%s/variables", org, args[0])
+		url := service.OrgPath(org, "devices", args[0], "variables")
 		return fetchVariableNames(cmd, url)
 	default:
 		return nil, cobra.ShellCompDirectiveNoFileComp
@@ -591,7 +591,7 @@ func fetchSoftwarePolicyNames(cmd *cobra.Command) ([]string, cobra.ShellCompDire
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 	ctx := context.Background()
-	resp, err := apiClient.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/software-policies", org), map[string]string{"per_page": completionPerPageMax100})
+	resp, err := apiClient.Get(ctx, service.OrgPath(org, "software-policies"), map[string]string{"per_page": completionPerPageMax100})
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -752,7 +752,7 @@ func fetchAccountEmails(cmd *cobra.Command) ([]string, cobra.ShellCompDirective)
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 	ctx := context.Background()
-	resp, err := apiClient.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/accounts", org), nil)
+	resp, err := apiClient.Get(ctx, service.OrgPath(org, "accounts"), nil)
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -801,7 +801,7 @@ func completeDeviceUUIDs(cmd *cobra.Command, args []string, toComplete string) (
 	if org == "" {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
-	resp, err := apiClient.Get(context.Background(), "/api/v1/organizations/"+url.PathEscape(org)+"/devices",
+	resp, err := apiClient.Get(context.Background(), service.OrgPath(org, "devices"),
 		map[string]string{"per_page": completionPerPageMax500})
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp

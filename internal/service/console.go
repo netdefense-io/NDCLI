@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/netdefense-io/NDCLI/internal/api"
@@ -193,7 +194,7 @@ func (s *Service) ConsoleConnectWithProgress(ctx context.Context, org, deviceNam
 		wait = pollInterval
 
 		var status models.ConnectStatusResponse
-		statusResp, pollErr := s.api.Get(ctx, fmt.Sprintf("/api/v1/tasks/%s/connect-status", initResp.Task), nil)
+		statusResp, pollErr := s.api.Get(ctx, "/api/v1/tasks/"+url.PathEscape(initResp.Task)+"/connect-status", nil)
 		if pollErr == nil {
 			pollErr = api.ParseResponse(statusResp, &status)
 			if pollErr != nil && !api.IsAPIError(pollErr) {

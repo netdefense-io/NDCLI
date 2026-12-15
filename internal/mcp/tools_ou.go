@@ -106,7 +106,7 @@ func (s *Server) registerOUTools() {
 
 	s.addTool(&mcp.Tool{
 		Name:        "ndcli.ou.delete",
-		Description: "Delete an OU. Fails with a 409 listing blocking devices if the OU still has active devices. Requires confirm=true.",
+		Description: "Delete an OU. Refused with HAS_DEPENDENCIES while the OU has active devices; data.blocking_devices lists them and data.blocking_count counts them. Requires confirm=true.",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -332,15 +332,11 @@ func (s *Server) handleOUDelete(ctx context.Context, req *mcp.CallToolRequest) (
 	defer cancel()
 
 	if err := s.svc.OUDelete(apiCtx, org, input.OU); err != nil {
-		// Surface BlockingResources from a 409 as structured data instead
-		// of just "API_ERROR: ...".
 		if blocked, ok := service.DeleteBlockers(err); ok {
-			return s.successResult(map[string]interface{}{
-				"action":           "blocked",
-				"ou":               input.OU,
+			return s.errorResultWithData(err, map[string]interface{}{
 				"blocking_devices": blocked.Names,
 				"blocking_count":   blocked.Count,
-			}, fmt.Sprintf("Cannot delete OU '%s' — %d active device(s) must be removed first", input.OU, blocked.Count))
+			})
 		}
 		return s.errorResult(err)
 	}

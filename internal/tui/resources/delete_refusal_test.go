@@ -69,3 +69,30 @@ func TestDeleteRefusalOfAnotherCodeIsUnchanged(t *testing.T) {
 		t.Errorf("err = %v, want the server's message", err)
 	}
 }
+
+// A schedule delete refused because firmware tracks run on the schedule names
+// the tracks and the detach command on the status bar's one line, and keeps
+// the server's code.
+func TestScheduleDeleteRefusalNamesTheTracks(t *testing.T) {
+	svc := refusingService(t, http.StatusConflict,
+		`{"error":"This schedule carries the update windows of firmware tracks fast, regular. Deleting it would leave their devices pinned.",`+
+			`"code":"FIRMWARE_SPEC_MANAGED","blocking_resources":["fast","regular"],"count":2}`)
+	_, err := (scheduleResource{}).Execute(context.Background(), svc, "acme", "weekly", "x", nil)
+	want := "delete blocked by 2 firmware track(s): fast, regular; detach each with 'ndcli firmware track schedule <track> --no-schedule'"
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+	if got := api.GetErrorCode(err); got != "FIRMWARE_SPEC_MANAGED" {
+		t.Errorf("code = %q, want FIRMWARE_SPEC_MANAGED kept", got)
+	}
+}
+
+// A schedule delete refused for another reason keeps the server's message.
+func TestScheduleDeleteOtherRefusalIsUnchanged(t *testing.T) {
+	svc := refusingService(t, http.StatusConflict,
+		`{"error":"Something else","code":"HAS_DEPENDENCIES","blocking_resources":["fast"],"count":1}`)
+	_, err := (scheduleResource{}).Execute(context.Background(), svc, "acme", "weekly", "x", nil)
+	if err == nil || err.Error() != "Something else" {
+		t.Errorf("err = %v, want the server's message", err)
+	}
+}

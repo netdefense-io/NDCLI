@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"os/signal"
 	"sync/atomic"
@@ -598,7 +599,7 @@ func runDeviceConnect(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("connection timeout after %s", timeout)
 		}
 
-		resp, err := apiClient.Get(ctx, fmt.Sprintf("/api/v1/tasks/%s/connect-status", initResp.Task), nil)
+		resp, err := apiClient.Get(ctx, "/api/v1/tasks/"+url.PathEscape(initResp.Task)+"/connect-status", nil)
 		if err != nil {
 			spinner.Stop()
 			return connectError(ctx, err)

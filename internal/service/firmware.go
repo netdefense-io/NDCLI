@@ -43,20 +43,6 @@ const (
 // The page size NDManager's firmware lists default to.
 const firmwareDefaultPerPage = 50
 
-// firmwarePath builds /api/v1/organizations/{org}/firmware/{segments...}, each
-// piece path-escaped: a device name or a release is user input.
-func firmwarePath(org string, segments ...string) string {
-	var b strings.Builder
-	b.WriteString("/api/v1/organizations/")
-	b.WriteString(url.PathEscape(org))
-	b.WriteString("/firmware")
-	for _, seg := range segments {
-		b.WriteString("/")
-		b.WriteString(url.PathEscape(seg))
-	}
-	return b.String()
-}
-
 // decodeFirmware turns the outcome of a request into the model it answers
 // with. The decode goes through api.ParseResponse, which caps the body and
 // scrubs terminal control sequences from every string in it.

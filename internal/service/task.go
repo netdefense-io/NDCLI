@@ -313,7 +313,7 @@ func (s *Service) TaskGet(ctx context.Context, taskID string) (*models.Task, err
 	if taskID == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "task id is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/tasks/%s", taskID), nil)
+	resp, err := s.api.Get(ctx, "/api/v1/tasks/"+url.PathEscape(taskID), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -333,7 +333,7 @@ func (s *Service) TaskCancel(ctx context.Context, taskID string) (*models.TaskCa
 	if taskID == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "task id is required"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/tasks/%s/cancel", taskID), nil)
+	resp, err := s.api.Put(ctx, "/api/v1/tasks/"+url.PathEscape(taskID)+"/cancel", nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}

@@ -77,7 +77,7 @@ func (s *Service) OUList(ctx context.Context, org string, opts OUListOpts) (*OUL
 		params[f[1]] = parsed
 	}
 
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous", org), params)
+	resp, err := s.api.Get(ctx, OrgPath(org, "ous"), params)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -98,7 +98,7 @@ func (s *Service) OUGet(ctx context.Context, org, name string) (*models.Organiza
 	if name == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "ou name is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous/%s", org, name), nil)
+	resp, err := s.api.Get(ctx, OrgPath(org, "ous", name), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -118,7 +118,7 @@ func (s *Service) OUCreate(ctx context.Context, org, name, description string) (
 	if description != "" {
 		payload["description"] = description
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous", org), payload)
+	resp, err := s.api.Post(ctx, OrgPath(org, "ous"), payload)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -135,7 +135,7 @@ func (s *Service) OUDelete(ctx context.Context, org, name string) error {
 	if name == "" {
 		return &Error{Code: CodeInvalidInput, Message: "ou name is required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous/%s", org, name))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "ous", name))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -153,7 +153,7 @@ func (s *Service) OURename(ctx context.Context, org, oldName, newName string) (*
 	if newName == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "new name is required"}
 	}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous/%s", org, oldName), map[string]string{"name": newName})
+	resp, err := s.api.Put(ctx, OrgPath(org, "ous", oldName), map[string]string{"name": newName})
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -178,7 +178,7 @@ func (s *Service) OUAddDevice(ctx context.Context, org, ouName, deviceName strin
 	if ouName == "" || deviceName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "ou and device names are required"}
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous/%s/devices", org, ouName), map[string]string{"device_name": deviceName})
+	resp, err := s.api.Post(ctx, OrgPath(org, "ous", ouName, "devices"), map[string]string{"device_name": deviceName})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -193,7 +193,7 @@ func (s *Service) OURemoveDevice(ctx context.Context, org, ouName, deviceName st
 	if ouName == "" || deviceName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "ou and device names are required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous/%s/devices/%s", org, ouName, deviceName))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "ous", ouName, "devices", deviceName))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -213,7 +213,7 @@ func (s *Service) OUTemplateList(ctx context.Context, org, ouName string) (*OUTe
 	if ouName == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "ou name is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous/%s/templates", org, ouName), nil)
+	resp, err := s.api.Get(ctx, OrgPath(org, "ous", ouName, "templates"), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -232,7 +232,7 @@ func (s *Service) OUTemplateAdd(ctx context.Context, org, ouName, templateName s
 	if ouName == "" || templateName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "ou and template names are required"}
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous/%s/templates", org, ouName), map[string]string{"template": templateName})
+	resp, err := s.api.Post(ctx, OrgPath(org, "ous", ouName, "templates"), map[string]string{"template": templateName})
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -247,7 +247,7 @@ func (s *Service) OUTemplateRemove(ctx context.Context, org, ouName, templateNam
 	if ouName == "" || templateName == "" {
 		return &Error{Code: CodeInvalidInput, Message: "ou and template names are required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/ous/%s/templates/%s", org, ouName, templateName))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "ous", ouName, "templates", templateName))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}

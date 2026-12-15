@@ -100,7 +100,7 @@ func (s *Service) DeviceList(ctx context.Context, org string, opts DeviceListOpt
 		params[f.key] = parsed
 	}
 
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices", org), params)
+	resp, err := s.api.Get(ctx, OrgPath(org, "devices"), params)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -124,7 +124,7 @@ func (s *Service) DeviceGet(ctx context.Context, org, name string) (*models.Devi
 	if name == "" {
 		return nil, &Error{Code: CodeInvalidInput, Message: "device name is required"}
 	}
-	resp, err := s.api.Get(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s", org, name), nil)
+	resp, err := s.api.Get(ctx, OrgPath(org, "devices", name), nil)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}
@@ -140,7 +140,7 @@ func (s *Service) DeviceApprove(ctx context.Context, org, name string) error {
 	if name == "" {
 		return &Error{Code: CodeInvalidInput, Message: "device name is required"}
 	}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/approve", org, name), nil)
+	resp, err := s.api.Post(ctx, OrgPath(org, "devices", name, "approve"), nil)
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -200,7 +200,7 @@ func (s *Service) DeviceRename(ctx context.Context, org, name, newName string) e
 		return &Error{Code: CodeInvalidInput, Message: "new name is required"}
 	}
 	payload := map[string]string{"new_name": newName}
-	resp, err := s.api.Put(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/rename", org, name), payload)
+	resp, err := s.api.Put(ctx, OrgPath(org, "devices", name, "rename"), payload)
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -225,7 +225,7 @@ func (s *Service) DeviceRemove(ctx context.Context, org, name string) error {
 	if name == "" {
 		return &Error{Code: CodeInvalidInput, Message: "device name is required"}
 	}
-	resp, err := s.api.Delete(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s", org, name))
+	resp, err := s.api.Delete(ctx, OrgPath(org, "devices", name))
 	if err != nil {
 		return wrapAPI("%v", err)
 	}
@@ -263,7 +263,7 @@ func (s *Service) DeviceRebindToken(ctx context.Context, org, name string, ttl t
 		return nil, &Error{Code: CodeInvalidInput, Message: "ttl must be at most 7 days"}
 	}
 	body := map[string]int{"ttl_seconds": int((ttl + time.Second - 1) / time.Second)}
-	resp, err := s.api.Post(ctx, fmt.Sprintf("/api/v1/organizations/%s/devices/%s/issue-rebind-token", org, name), body)
+	resp, err := s.api.Post(ctx, OrgPath(org, "devices", name, "issue-rebind-token"), body)
 	if err != nil {
 		return nil, wrapAPI("%v", err)
 	}

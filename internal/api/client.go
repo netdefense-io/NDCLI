@@ -134,7 +134,23 @@ func (c *Client) Request(ctx context.Context, method, path string, body interfac
 	return c.doRequest(ctx, method, path, body, true)
 }
 
+// checkPathSegments refuses a path with a "." or ".." segment: path-escaping
+// leaves a name that is only dots as it is, and a server or proxy on the way
+// may resolve it as a dot segment and reach another route.
+func checkPathSegments(path string) error {
+	path, _, _ = strings.Cut(path, "?")
+	for _, seg := range strings.Split(path, "/") {
+		if seg == "." || seg == ".." {
+			return &APIError{Code: "INVALID_PATH_SEGMENT", Message: fmt.Sprintf("%q cannot be used as a name in a request path", seg)}
+		}
+	}
+	return nil
+}
+
 func (c *Client) doRequest(ctx context.Context, method, path string, body interface{}, retry bool) (*http.Response, error) {
+	if err := checkPathSegments(path); err != nil {
+		return nil, err
+	}
 	// Build URL
 	reqURL := c.baseURL + path
 
@@ -419,6 +435,9 @@ func (c *Client) PostRaw(ctx context.Context, path string, params map[string]str
 }
 
 func (c *Client) doRawPost(ctx context.Context, path string, open BodyOpener, contentType string, retry bool) (*http.Response, error) {
+	if err := checkPathSegments(path); err != nil {
+		return nil, err
+	}
 	body, length, err := open()
 	if err != nil {
 		return nil, err
@@ -490,6 +509,9 @@ func (c *Client) GetStream(ctx context.Context, path string) (*http.Response, er
 }
 
 func (c *Client) doRawGet(ctx context.Context, path string, retry bool) (*http.Response, error) {
+	if err := checkPathSegments(path); err != nil {
+		return nil, err
+	}
 	transferCtx, cancel := context.WithTimeout(ctx, rawTransferTimeout)
 
 	req, err := http.NewRequestWithContext(transferCtx, http.MethodGet, c.baseURL+path, nil)
