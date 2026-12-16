@@ -217,6 +217,17 @@ func firmwareReasonCell(code string) string {
 	return models.FirmwareReasonText(code)
 }
 
+// firmwareHeldCell is the held reason of a device row with the check that made
+// the hold, when the agent named one: "a firmware check failed: could not reach
+// the mirror".
+func firmwareHeldCell(d *models.FirmwareDevice) string {
+	cell := firmwareReasonCell(d.HeldReason)
+	if d.Check != "" {
+		cell += ": " + models.FirmwareCheckText(d.Check)
+	}
+	return cell
+}
+
 // firmwareReasonFull is a reason as a sentence followed by its code, so the
 // code stays searchable: "a custom firmware flavour is set (held_custom_flavour)".
 func firmwareReasonFull(code string) string {
@@ -946,6 +957,9 @@ func firmwareDeviceFields(d *models.FirmwareDevice) []firmwareField {
 	if d.HeldReason != "" {
 		fields = append(fields, firmwareField{"Held", firmwareReasonFull(d.HeldReason)})
 	}
+	if d.Check != "" {
+		fields = append(fields, firmwareField{"Check", firmwareCheckFull(d.Check)})
+	}
 	if status := firmwareMajorStatus(d); status != "" {
 		fields = append(fields, firmwareField{"Major upgrade", status})
 	}
@@ -1009,7 +1023,7 @@ func (f *TableFormatter) FormatFirmwareDevices(list *models.FirmwareDeviceList) 
 		if withMajor {
 			row = append(row, firmwareDashIfEmpty(d.Series))
 		}
-		row = append(row, firmwareDashIfEmpty(firmwareWithRevision(d.PinnedVersion, d.Revision)), firmwareReasonCell(d.HeldReason), last, lastRun)
+		row = append(row, firmwareDashIfEmpty(firmwareWithRevision(d.PinnedVersion, d.Revision)), firmwareHeldCell(d), last, lastRun)
 		if withMajor {
 			row = append(row, firmwareMajorCell(d), firmwareBootEnvironmentCell(d))
 		}
@@ -1052,6 +1066,9 @@ func (f *SimpleFormatter) FormatFirmwareDevices(list *models.FirmwareDeviceList)
 		fmt.Fprintln(f.Writer, line)
 		if d.HeldReason != "" {
 			fmt.Fprintf(f.Writer, "    held: %s\n", firmwareReasonFull(d.HeldReason))
+		}
+		if d.Check != "" {
+			fmt.Fprintf(f.Writer, "    check: %s\n", firmwareCheckFull(d.Check))
 		}
 		notes := append(firmwareDeviceNotes(d), nonEmpty(firmwareMajorBlockedNote(d))...)
 		for _, note := range append(notes, nonEmpty(firmwareErrorNote(d, 0))...) {

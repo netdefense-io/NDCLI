@@ -203,6 +203,9 @@ func TestFirmwareToolSchemas(t *testing.T) {
 			t.Errorf("ndcli.firmware.status does not explain the reason %s", code)
 		}
 	}
+	if d := tools["ndcli.firmware.status"].Description; !strings.Contains(d, "check (the check that made that hold") {
+		t.Errorf("ndcli.firmware.status should explain check: %s", d)
+	}
 	for _, name := range []string{"ndcli.firmware.history", "ndcli.task.describe"} {
 		if !strings.Contains(tools[name].Description, "ndcli.firmware.status") {
 			t.Errorf("%s should send the caller to ndcli.firmware.status for the reason codes", name)
@@ -1290,6 +1293,19 @@ func TestFirmwareMajorReadTools(t *testing.T) {
 		}
 		if notes := device["notes"].([]interface{}); len(notes) != 2 || notes[1] != "third_party_package" {
 			t.Errorf("notes = %v", device["notes"])
+		}
+	})
+	t.Run("a held row carries the check that made the hold, and a row without one no key", func(t *testing.T) {
+		body := `{"items":[{"device_name":"fw-a","device_uuid":"u1","device_status":"ENABLED","track":"fast","state":"held","held_reason":"held_check_failed","check":"mirror_unreachable"},` +
+			`{"device_name":"fw-b","device_uuid":"u2","device_status":"ENABLED","track":"fast","state":"held","held_reason":"held_custom_flavour","check":null}],"total":2,"page":1,"per_page":50,"pages":1}`
+		cs, _ := firmwareClient(t, http.StatusOK, body)
+		resp := callTool(t, cs, "ndcli.firmware.status", `{}`)
+		devices := resp.Data.(map[string]interface{})["devices"].([]interface{})
+		if got := devices[0].(map[string]interface{})["check"]; got != "mirror_unreachable" {
+			t.Errorf("check = %v", got)
+		}
+		if _, present := devices[1].(map[string]interface{})["check"]; present {
+			t.Errorf("a row without a check must have no check key: %v", devices[1])
 		}
 	})
 	t.Run("the board carries the major upgrades, their failures and the repository check", func(t *testing.T) {

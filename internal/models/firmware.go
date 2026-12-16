@@ -650,7 +650,10 @@ type FirmwareDevice struct {
 	PinnedVersion string `json:"pinned_version,omitempty"`
 	// HeldReason is the closed reason of the agent's last hold.
 	HeldReason string `json:"held_reason,omitempty"`
-	LastRunAt  string `json:"last_run_at,omitempty"`
+	// Check names the check that made that hold (see FirmwareChecks); empty
+	// when the agent did not name one, or with no hold reason.
+	Check     string `json:"check,omitempty"`
+	LastRunAt string `json:"last_run_at,omitempty"`
 	// LastStatus is success, noop, held, released, failed or failed_no_response.
 	LastStatus string `json:"last_status,omitempty"`
 	// LastError is the agent's plain-text message when the last step failed.

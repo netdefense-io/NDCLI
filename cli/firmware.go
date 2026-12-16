@@ -480,7 +480,8 @@ var firmwareStatusCmd = &cobra.Command{
 	Short: "Show where each device stands in the tracks",
 	Long: `List every device of the organization with its track, state (enrolling,
 managed, held or unenrolling), pinned release, the reason of the agent's last
-hold, and the result of the last step. For a device in a track it also shows its
+hold with the check that made it when the agent named one, and the result of
+the last step. For a device in a track it also shows its
 series, whether the next window would send it a major upgrade (and what stops
 it when not), its boot-environment setting with what the last major upgrade did
 about it, and the third-party repository or package that upgrade found. A device

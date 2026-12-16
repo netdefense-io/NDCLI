@@ -422,7 +422,7 @@ const (
   "items": [
     {"device_name": "fw-a", "device_uuid": "3f9d2c1e-7a4b-4c55-9e0a-0d1f2b3c4d5e", "device_status": "ENABLED",
      "agent_version": "1.24.0", "track": "fast", "state": "held", "pinned_version": "26.7.3",
-     "held_reason": "held_custom_flavour", "last_run_at": "2026-10-08T12:00:00Z", "last_status": "failed",
+     "held_reason": "held_custom_flavour", "check": "mirror_unreachable", "last_run_at": "2026-10-08T12:00:00Z", "last_status": "failed",
      "last_error": "the update did not finish", "drift": true, "reinstall_entries": 1, "blocked": "agent_too_old",
      "released": {"at": "2026-10-01T00:00:00Z", "reason": "dead_man"},
      "series": "26.7", "major": {"eligible": false, "blocked_by": "held_insufficient_space"},
@@ -573,13 +573,13 @@ func TestFirmwareModelsCarryEveryPropertyOfTheContract(t *testing.T) {
 func TestFirmwareModelsAcceptNullsAndAbsences(t *testing.T) {
 	var device FirmwareDevice
 	body := `{"device_name": "fw-a", "device_uuid": "u", "device_status": "ENABLED", "agent_version": null,
-	  "track": null, "state": null, "pinned_version": null, "held_reason": null, "last_run_at": null,
+	  "track": null, "state": null, "pinned_version": null, "held_reason": null, "check": null, "last_run_at": null,
 	  "last_status": null, "last_error": null, "drift": null, "reinstall_entries": null, "blocked": null,
 	  "released": null}`
 	if err := json.Unmarshal([]byte(body), &device); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if device.Track != "" || device.Drift != nil || device.ReinstallEntries != nil || device.Released != nil {
+	if device.Track != "" || device.Check != "" || device.Drift != nil || device.ReinstallEntries != nil || device.Released != nil {
 		t.Errorf("nulls should decode to the zero value: %+v", device)
 	}
 

@@ -424,7 +424,8 @@ func (s *Server) registerFirmwareTools() {
 		"List the organization's devices and where each stands in the firmware tracks: track and state (enrolling, "+
 			firmwareDeviceRevisionGuide+" "+
 			"managed, held, unenrolling; both absent when unmanaged), pinned_version, held_reason (the reason of the agent's "+
-			"last hold), last_status and last_run_at, last_error, drift (the pin had been changed outside NetDefense), "+
+			"last hold), check (the check that made that hold, when the agent named one; ndcli.task.describe lists the "+
+			"labels; absent otherwise), last_status and last_run_at, last_error, drift (the pin had been changed outside NetDefense), "+
 			"blocked (agent_too_old, agent_upgrade_required or device_disabled: why no step is sent; the last means the release "+"folder changed after approval and the agent is below 1.28.0) and released ({at, reason} on an unmanaged "+
 			"device the control plane released by itself). For a device with a pin it also returns series (the OPNsense series "+
 			"of the pinned release); for a device in a track, managed and enabled, major {eligible, blocked_by}: whether the "+

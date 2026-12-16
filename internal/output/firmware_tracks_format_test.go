@@ -514,6 +514,32 @@ func TestFirmwareDevicesRendering(t *testing.T) {
 	}
 }
 
+// TestFirmwareDevicesShowTheCheck: the check that made a hold is shown beside
+// the reason in every format, in the task view's words, and a row without one
+// shows nothing for it.
+func TestFirmwareDevicesShowTheCheck(t *testing.T) {
+	list := &models.FirmwareDeviceList{Total: 2, Page: 1, PerPage: 50, Pages: 1, Items: []models.FirmwareDevice{
+		{DeviceName: "fw-a", DeviceUUID: "u1", DeviceStatus: "ENABLED", Track: "fast", State: "held",
+			PinnedVersion: "26.7.11p1", HeldReason: "held_check_failed", Check: "mirror_unreachable", LastStatus: "held"},
+		{DeviceName: "fw-b", DeviceUUID: "u2", DeviceStatus: "ENABLED", Track: "fast", State: "held",
+			HeldReason: "held_custom_flavour", LastStatus: "held"},
+	}}
+	for format, want := range map[string]string{
+		"table":    "the firmware check failed: could not reach the mirror",
+		"simple":   "check: could not reach the mirror (mirror_unreachable)",
+		"detailed": "Check: could not reach the mirror (mirror_unreachable)",
+		"json":     `"check": "mirror_unreachable"`,
+	} {
+		out := render(t, format, "FormatFirmwareDevices", list)
+		mustContain(t, format, out, want, "26.7.11p1")
+	}
+	list.Items = list.Items[1:]
+	for _, format := range []string{"table", "simple", "detailed", "json"} {
+		out := render(t, format, "FormatFirmwareDevices", list)
+		mustNotContain(t, format, strings.ToLower(out), "check")
+	}
+}
+
 func TestFirmwareRolloutRendering(t *testing.T) {
 	for _, format := range []string{"table", "simple", "detailed"} {
 		t.Run(format, func(t *testing.T) {
