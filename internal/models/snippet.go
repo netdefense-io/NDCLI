@@ -200,6 +200,37 @@ type SnippetTypeInfo struct {
 	Keywords []string         `json:"keywords"`
 	Docs     string           `json:"docs"`
 	Examples []SnippetExample `json:"examples"`
+	// Summary is the type's compact view: the fields to show, in order.
+	Summary []SnippetSummaryField `json:"summary,omitempty"`
+	// Fields is the type's field catalogue.
+	Fields []SnippetField `json:"fields,omitempty"`
+}
+
+// SnippetSummaryField is one line of a type's compact view.
+type SnippetSummaryField struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+// SnippetField is one content key of a type: what it means, where OPNsense
+// shows it and what applies when the content leaves it out. Applied is false
+// for a key the device stores but never applies. A key ending in * covers
+// every top-level key with that prefix.
+type SnippetField struct {
+	Key      string              `json:"key"`
+	Type     string              `json:"type"`
+	Meaning  string              `json:"meaning"`
+	OPNsense *string             `json:"opnsense"`
+	Default  SnippetFieldDefault `json:"default"`
+	Applied  *bool               `json:"applied,omitempty"`
+}
+
+// SnippetFieldDefault is what applies to a key left out: Kind is device (the
+// device model's value), opnsense, value, required, kept or none.
+type SnippetFieldDefault struct {
+	Kind  string      `json:"kind"`
+	Value interface{} `json:"value,omitempty"`
+	Note  string      `json:"note,omitempty"`
 }
 
 // SnippetTypesResponse is the body of GET /api/v1/snippet-types.

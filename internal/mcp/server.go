@@ -172,6 +172,7 @@ func (s *Server) registerAll() {
 	s.registerSnippetTools()
 	s.registerSoftwarePolicyTools()
 	s.registerTemplateTools()
+	s.registerEffectiveTools()
 	s.registerNetworkTools()
 	s.registerVariableTools()
 	s.registerBackupTools()

@@ -24,13 +24,16 @@ type StyledTable struct {
 	headers []string
 	rows    [][]string
 	widths  []int
+	// bands holds full-width lines printed before the row at each index; at
+	// len(rows), after the last row.
+	bands map[int][]string
 }
 
 // NewStyledTable creates a new styled table with the given headers
 func NewStyledTable(headers []string) *StyledTable {
 	widths := make([]int, len(headers))
 	for i, h := range headers {
-		widths[i] = len(h)
+		widths[i] = visibleLength(h)
 	}
 	return &StyledTable{
 		headers: headers,
@@ -51,6 +54,14 @@ func (t *StyledTable) Append(row []string) {
 	}
 }
 
+// AppendBand adds a line that spans every column, after the rows so far.
+func (t *StyledTable) AppendBand(text string) {
+	if t.bands == nil {
+		t.bands = map[int][]string{}
+	}
+	t.bands[len(t.rows)] = append(t.bands[len(t.rows)], text)
+}
+
 // Render outputs the styled table to stdout
 func (t *StyledTable) Render() {
 	t.RenderTo(os.Stdout)
@@ -65,9 +76,11 @@ func (t *StyledTable) RenderTo(out io.Writer) {
 	// Header separator: ├──────┼──────┼──────┤
 	t.renderSeparator(out)
 	// Data rows
-	for _, row := range t.rows {
+	for i, row := range t.rows {
+		t.renderBands(out, i)
 		t.renderRow(out, row)
 	}
+	t.renderBands(out, len(t.rows))
 	// Bottom border: ╰──────┴──────┴──────╯
 	t.renderBottom(out)
 }
@@ -91,7 +104,7 @@ func (t *StyledTable) renderHeader(out io.Writer) {
 	for i, h := range t.headers {
 		// Bold header text
 		boldHeader := ColorHeader.Sprint(h)
-		padding := t.widths[i] - len(h)
+		padding := t.widths[i] - visibleLength(h)
 		sb.WriteString(" ")
 		sb.WriteString(boldHeader)
 		sb.WriteString(strings.Repeat(" ", padding+1))
@@ -134,6 +147,20 @@ func (t *StyledTable) renderRow(out io.Writer, row []string) {
 		sb.WriteString(BoxVertical)
 	}
 	fmt.Fprintln(out, sb.String())
+}
+
+func (t *StyledTable) renderBands(out io.Writer, at int) {
+	inner := len(t.widths) - 1
+	for _, w := range t.widths {
+		inner += w + 2
+	}
+	for _, text := range t.bands[at] {
+		padding := inner - 2 - visibleLength(text)
+		if padding < 0 {
+			padding = 0
+		}
+		fmt.Fprintln(out, BoxVertical+" "+text+strings.Repeat(" ", padding+1)+BoxVertical)
+	}
 }
 
 func (t *StyledTable) renderBottom(out io.Writer) {

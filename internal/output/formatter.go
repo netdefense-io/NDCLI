@@ -175,6 +175,9 @@ type Formatter interface {
 	FormatDashboard(result *models.DashboardResponse) error
 	FormatDeviceHealth(result *models.DeviceTelemetryResponse) error
 
+	// Effective views (device, OU, template)
+	FormatEffective(view *models.EffectiveView) error
+
 	// Variables
 	FormatVariables(variables []models.Variable, total int) error
 	FormatVariable(variable *models.Variable) error
